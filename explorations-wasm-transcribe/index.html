@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Packaging audio transcription as WASM to ship in the browser · Exploration guides</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<header class="site-header">
+  <a href="../index.html">Exploration guides</a>
+</header>
+<div class="layout">
+<nav class="toc" aria-label="On this page">
+<p class="toc-title">On this page</p>
+<ul>
+<li class="toc-level-2"><a href="#how-the-research-was-done">How the research was done</a></li>
+<li class="toc-level-2"><a href="#a-concrete-example-first">A concrete example first</a></li>
+<li class="toc-level-2"><a href="#the-four-options">The four options</a></li>
+<li class="toc-level-3"><a href="#a-fifth-route-onnx-runtime-web-with-your-own-model">A fifth route: ONNX Runtime Web with your own model</a></li>
+<li class="toc-level-2"><a href="#notes-on-each-option">Notes on each option</a></li>
+<li class="toc-level-3"><a href="#whisper-cpp-wasm">whisper.cpp WASM</a></li>
+<li class="toc-level-3"><a href="#transformers-js">Transformers.js</a></li>
+<li class="toc-level-3"><a href="#sherpa-onnx-wasm">sherpa-onnx WASM</a></li>
+<li class="toc-level-3"><a href="#moonshine">Moonshine</a></li>
+<li class="toc-level-2"><a href="#things-to-plan-for">Things to plan for</a></li>
+<li class="toc-level-2"><a href="#precedents">Precedents</a></li>
+<li class="toc-level-2"><a href="#what-i-could-not-confirm">What I could not confirm</a></li>
+<li class="toc-level-2"><a href="#recommendation">Recommendation</a></li>
+</ul>
+</nav>
+<main class="guide">
+<h1>Packaging audio transcription as WASM to ship in the browser</h1>
+<p class="meta">Added on <time datetime="2026-12-12">2026-12-12</time></p>
+<p>This note was written on 2026-12-12. It records what I found when I looked for
+ways to run audio transcription inside the browser using WebAssembly (WASM).</p>
+<p>The short answer is that there are several working ways to do this, and four of
+them are documented well enough to build on today.</p>
+<h2 id="how-the-research-was-done"><a class="anchor" href="#how-the-research-was-done">How the research was done</a></h2>
+<p>The web search tool returned no results for every query, so I read the project
+pages directly instead. Every claim below links to the page it came from. Where
+I could not find a source, I say so.</p>
+<h2 id="a-concrete-example-first"><a class="anchor" href="#a-concrete-example-first">A concrete example first</a></h2>
+<p>The shortest working version I found is Transformers.js running Whisper. Its
+guide shows this as the whole program
+(<a href="https://huggingface.co/docs/transformers.js/guides/webgpu" target="_blank" rel="noopener">WebGPU guide</a>):</p>
+<pre><code class="hljs language-js"><span class="hljs-keyword">import</span> { pipeline } <span class="hljs-keyword">from</span> <span class="hljs-string">&quot;@huggingface/transformers&quot;</span>;
+
+<span class="hljs-keyword">const</span> transcriber = <span class="hljs-keyword">await</span> <span class="hljs-title function_">pipeline</span>(
+  <span class="hljs-string">&quot;automatic-speech-recognition&quot;</span>,
+  <span class="hljs-string">&quot;onnx-community/whisper-tiny.en&quot;</span>,
+  { <span class="hljs-attr">device</span>: <span class="hljs-string">&quot;webgpu&quot;</span> },
+);
+<span class="hljs-keyword">const</span> output = <span class="hljs-keyword">await</span> <span class="hljs-title function_">transcriber</span>(url);
+</code></pre><p>If you leave out <code>device: &quot;webgpu&quot;</code>, the same code runs on the CPU through
+WASM, which is the default in the browser
+(<a href="https://huggingface.co/docs/transformers.js/index" target="_blank" rel="noopener">Transformers.js docs</a>).</p>
+<p>The general pattern is the same across all the options. You ship a small
+runtime compiled to WASM, you ship the model weights as a separate large file,
+and the audio never leaves the user&#39;s machine.</p>
+<h2 id="the-four-options"><a class="anchor" href="#the-four-options">The four options</a></h2>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>What you ship</th>
+<th>Best suited to</th>
+<th>Limits stated by the source</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><strong>whisper.cpp WASM</strong></td>
+<td>The C++ Whisper code compiled with Emscripten, plus a model file</td>
+<td>Whisper on plain CPU with no other dependencies</td>
+<td>Roughly 2 to 3 times faster than real time for <code>tiny</code> and <code>base</code>, models only up to <code>small</code>, audio capped at 120 seconds in the example, and the <code>tiny</code> model is 74 MB (<a href="https://github.com/ggml-org/whisper.cpp/tree/master/examples/whisper.wasm" target="_blank" rel="noopener">README</a>)</td>
+</tr>
+<tr>
+<td><strong>Transformers.js</strong></td>
+<td>An npm package that runs ONNX models through ONNX Runtime Web</td>
+<td>The quickest start, with a choice of WASM or the GPU</td>
+<td>WebGPU reached about 85% of users as of March 2026, so you need the WASM path as a fallback (<a href="https://huggingface.co/docs/transformers.js/guides/webgpu" target="_blank" rel="noopener">WebGPU guide</a>)</td>
+</tr>
+<tr>
+<td><strong>sherpa-onnx WASM</strong></td>
+<td>A 10 MB <code>.wasm</code> file plus a model data file</td>
+<td>Live transcription while the person is speaking, with many model families</td>
+<td>You build it yourself with Emscripten, and the example model data file is 199 MB (<a href="https://k2-fsa.github.io/sherpa/onnx/wasm/build.html" target="_blank" rel="noopener">build page</a>)</td>
+</tr>
+<tr>
+<td><strong>Moonshine</strong></td>
+<td>The <code>@moonshine-ai/moonshine-wasm</code> npm package</td>
+<td>Low-delay live transcription from the microphone</td>
+<td>Speech to text covers only ten languages: English, Spanish, German, Mandarin, Japanese, Korean, Vietnamese, Tagalog, Ukrainian and Arabic (<a href="https://github.com/moonshine-ai/moonshine" target="_blank" rel="noopener">README</a>, <a href="https://moonshine-voice.readthedocs.io/en/latest/quickstart/" target="_blank" rel="noopener">quickstart</a>)</td>
+</tr>
+</tbody></table></div>
+<h3 id="a-fifth-route-onnx-runtime-web-with-your-own-model"><a class="anchor" href="#a-fifth-route-onnx-runtime-web-with-your-own-model">A fifth route: ONNX Runtime Web with your own model</a></h3>
+<p>You can also use ONNX Runtime Web directly with your own model. Its docs say
+the WASM backend supports every ONNX operator, while the GPU backends support
+only a subset
+(<a href="https://onnxruntime.ai/docs/tutorials/web/" target="_blank" rel="noopener">ONNX Runtime Web tutorial</a>).
+This matters if you have your own trained model, because exporting it to ONNX
+is the step that makes it runnable in the browser.</p>
+<h2 id="notes-on-each-option"><a class="anchor" href="#notes-on-each-option">Notes on each option</a></h2>
+<h3 id="whisper-cpp-wasm"><a class="anchor" href="#whisper-cpp-wasm">whisper.cpp WASM</a></h3>
+<ul>
+<li>The build uses Emscripten, and the commands are <code>emcmake cmake ..</code> followed
+by <code>make -j</code>
+(<a href="https://github.com/ggml-org/whisper.cpp/tree/master/examples/whisper.wasm" target="_blank" rel="noopener">README</a>).</li>
+<li>By default the WASM code is embedded inside the main JavaScript file as
+base64 text. Passing <code>-DWHISPER_WASM_SINGLE_FILE=OFF</code> produces a separate
+<code>libmain.wasm</code> file instead (same README).</li>
+<li>The build needs a browser that supports 128-bit WASM SIMD (same README).</li>
+<li>Only the greedy decoding strategy is supported, and both transcription and
+translation work (same README).</li>
+<li>The model is large enough that the example asks the user to load it into the
+page by hand (same README).</li>
+</ul>
+<h3 id="transformers-js"><a class="anchor" href="#transformers-js">Transformers.js</a></h3>
+<ul>
+<li>It runs models through ONNX Runtime, and it supports the
+<code>automatic-speech-recognition</code> task
+(<a href="https://huggingface.co/docs/transformers.js/index" target="_blank" rel="noopener">docs</a>).</li>
+<li>The <code>dtype</code> option picks how much the model weights are compressed. The
+choices include <code>fp32</code> (the default on WebGPU), <code>fp16</code>, <code>q8</code> (the default on
+WASM) and <code>q4</code> (same docs).</li>
+<li>The examples repository contains <code>realtime-whisper-webgpu</code>,
+<code>whisper-word-timestamps</code>, <code>moonshine-web</code> and <code>voxtral-webgpu</code>
+(<a href="https://github.com/huggingface/transformers.js-examples" target="_blank" rel="noopener">repository</a>).</li>
+</ul>
+<h3 id="sherpa-onnx-wasm"><a class="anchor" href="#sherpa-onnx-wasm">sherpa-onnx WASM</a></h3>
+<ul>
+<li>The build script is <code>./build-wasm-simd-asr.sh</code>, and the model files are
+placed in <code>wasm/asr/assets</code> before building, so the model is packed into the
+output (<a href="https://k2-fsa.github.io/sherpa/onnx/wasm/build.html" target="_blank" rel="noopener">build page</a>).</li>
+<li>The example build produces a 10 MB <code>.wasm</code> file, a 90 KB JavaScript file and
+a 199 MB <code>.data</code> file that holds the model (same build page).</li>
+<li>The example model handles Chinese and English only, and other models can be
+swapped in from the project&#39;s model releases (same build page).</li>
+<li>The project&#39;s docs list many model families, including Whisper, Moonshine,
+SenseVoice, Paraformer, NeMo and Vosk
+(<a href="https://k2-fsa.github.io/sherpa/onnx/wasm/index.html" target="_blank" rel="noopener">WebAssembly docs</a>).
+I did not check which of these work in the WASM build specifically.</li>
+</ul>
+<h3 id="moonshine"><a class="anchor" href="#moonshine">Moonshine</a></h3>
+<ul>
+<li>It installs with <code>npm install @moonshine-ai/moonshine-wasm</code>, or it can be
+imported straight from a CDN
+(<a href="https://moonshine-voice.readthedocs.io/en/latest/quickstart/" target="_blank" rel="noopener">quickstart</a>).</li>
+<li>The API is a <code>MicTranscriber</code> object with <code>onText</code> for text that is still
+changing and <code>onLine</code> for finished lines (same quickstart).</li>
+<li>The code and most models are under the MIT licence. The exception is the
+older non-streaming models for languages other than English, which are under
+a non-commercial licence
+(<a href="https://github.com/moonshine-ai/moonshine" target="_blank" rel="noopener">README</a>).</li>
+</ul>
+<h2 id="things-to-plan-for"><a class="anchor" href="#things-to-plan-for">Things to plan for</a></h2>
+<ul>
+<li><strong>Model size is the main cost.</strong> The runtime is small (10 MB for
+sherpa-onnx), but the weights run from 74 MB to about 200 MB in the examples
+above. Transformers.js recommends smaller compressed versions of a model for
+the browser, and it uses 8-bit weights by default on WASM
+(<a href="https://huggingface.co/docs/transformers.js/index" target="_blank" rel="noopener">docs</a>).</li>
+<li><strong>Speed on CPU is limited.</strong> The whisper.cpp figure of 60 seconds of audio in
+20 to 30 seconds is for the two smallest models, so larger and more accurate
+models need the GPU path
+(<a href="https://github.com/ggml-org/whisper.cpp/tree/master/examples/whisper.wasm" target="_blank" rel="noopener">README</a>).</li>
+<li><strong>Multi-threaded WASM needs special server headers.</strong> I am saying this from
+memory and none of the pages I read state it, so please treat it as something
+to check before relying on it.</li>
+</ul>
+<h2 id="precedents"><a class="anchor" href="#precedents">Precedents</a></h2>
+<p>Each project has a public running demo, which is the closest thing to a
+precedent I found.</p>
+<ul>
+<li>whisper.cpp has a live demo at
+<a href="https://ggml.ai/whisper.cpp/" target="_blank" rel="noopener">ggml.ai/whisper.cpp</a>.</li>
+<li>sherpa-onnx hosts several demos on
+<a href="https://k2-fsa.github.io/sherpa/onnx/wasm/index.html" target="_blank" rel="noopener">Hugging Face Spaces</a>.</li>
+<li>The Transformers.js examples repository contains working apps for Whisper and
+Moonshine
+(<a href="https://github.com/huggingface/transformers.js-examples" target="_blank" rel="noopener">repository</a>).</li>
+</ul>
+<p>I did not look through the local projects for earlier attempts, so I cannot say
+whether a precedent exists there.</p>
+<h2 id="what-i-could-not-confirm"><a class="anchor" href="#what-i-could-not-confirm">What I could not confirm</a></h2>
+<ul>
+<li>I tried to read the vosk-browser project twice and got a 404 both times, so I
+cannot say whether it is still available.</li>
+<li>I did not run any of these options myself. The speed and size figures are the
+ones the projects publish.</li>
+</ul>
+<h2 id="recommendation"><a class="anchor" href="#recommendation">Recommendation</a></h2>
+<p>I would start with Transformers.js, because it is an npm install, it gives WASM
+and GPU from one code path, and it runs Whisper, which covers far more
+languages than Moonshine.</p>
+<p>I would move to sherpa-onnx if text needs to appear while the person is still
+speaking, or if a model family other than Whisper is needed.</p>
+
+</main>
+</div>
+</body>
+</html>

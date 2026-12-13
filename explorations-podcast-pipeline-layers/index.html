@@ -1,0 +1,1024 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A podcast pipeline, built four times · Exploration guides</title>
+<link rel="stylesheet" href="../style.css">
+<style>
+  /* Styles that only this guide needs. */
+  :root { --accent: #b4532a; --accent-soft: #f6e6dc; --bar: #2f6f9f; --good: #2f7d4f; --bad: #b3372f; --part: #8a5a00; }
+  @media (prefers-color-scheme: dark) {
+    :root { --accent: #e58a5c; --accent-soft: #3a261b; --bar: #6fb0dc; --good: #6cc08b; --bad: #ee7b72; --part: #e0b050; }
+  }
+  .lede { font-size: 1.12rem; color: var(--muted); }
+  .small { font-size: 0.9rem; color: var(--muted); }
+  .block { margin: 0 0 1.2rem; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .block .bar { display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+    padding: 0.35rem 0.8rem; border-bottom: 1px solid var(--border); font-size: 0.78rem; color: var(--muted); }
+  .block button { font: inherit; color: var(--muted); background: none; border: 1px solid var(--border);
+    border-radius: 5px; padding: 0.1rem 0.6rem; cursor: pointer; }
+  .block button:hover { color: var(--text); }
+  .block pre { margin: 0; border: 0; border-radius: 0; }
+  .out pre { color: var(--muted); }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .yes { color: var(--good); font-weight: 600; }
+  .no { color: var(--bad); font-weight: 600; }
+  .part { color: var(--part); font-weight: 600; }
+  .note { margin: 0 0 1.2rem; padding: 0.8rem 1rem; border-left: 3px solid var(--accent);
+    border-radius: 0 8px 8px 0; background: var(--accent-soft); }
+  .note p { margin: 0; }
+  .verdict { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 0 0 1.2rem; }
+  .verdict > div { border: 1px solid var(--border); border-radius: 8px; padding: 0.8rem 1rem; }
+  .verdict h4 { margin: 0 0 0.3rem; font-size: 0.78rem; letter-spacing: 0.05em; text-transform: uppercase; }
+  .verdict ul { margin: 0; padding-left: 1.1rem; }
+  .verdict li { font-size: 0.95rem; }
+  @media (max-width: 640px) { .verdict { grid-template-columns: 1fr; } }
+  figure { margin: 0 0 1.2rem; border: 1px solid var(--border); border-radius: 8px; padding: 0.9rem; }
+  figcaption { margin-top: 0.6rem; font-size: 0.88rem; color: var(--muted); }
+  .scroll { overflow-x: auto; }
+  .scroll svg { display: block; width: 100%; min-width: 640px; height: auto; font-size: 13px; }
+  .ctl { display: flex; align-items: center; gap: 0.9rem; flex-wrap: wrap; margin-bottom: 0.6rem; font-size: 0.95rem; }
+  .ctl input { flex: 1; min-width: 12rem; accent-color: var(--accent); }
+  .ctl b { font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<header class="site-header">
+  <a href="../index.html">Exploration guides</a>
+</header>
+<div class="layout">
+<nav class="toc" aria-label="On this page">
+<p class="toc-title">On this page</p>
+<ul>
+<li class="toc-level-2"><a href="#the-job">The job</a></li>
+<li class="toc-level-3"><a href="#the-five-questions">The five questions</a></li>
+<li class="toc-level-3"><a href="#the-shortest-possible-time-worked-out-by-hand">The shortest possible time, worked out by hand</a></li>
+<li class="toc-level-2"><a href="#layer-1-plain-functions">Layer 1: plain functions</a></li>
+<li class="toc-level-2"><a href="#layer-2-functions-that-take-time">Layer 2: functions that take time</a></li>
+<li class="toc-level-2"><a href="#layer-3-the-plan-as-a-tree">Layer 3: the plan as a tree</a></li>
+<li class="toc-level-3"><a href="#what-the-tree-cannot-say">What the tree cannot say</a></li>
+<li class="toc-level-2"><a href="#layer-4-the-plan-with-typed-wires">Layer 4: the plan with typed wires</a></li>
+<li class="toc-level-3"><a href="#the-wrong-plan-no-longer-compiles">The wrong plan no longer compiles</a></li>
+<li class="toc-level-3"><a href="#typed-wires-alone-do-not-fix-the-waiting">Typed wires alone do not fix the waiting</a></li>
+<li class="toc-level-2"><a href="#where-the-arrow-is">Where the arrow is</a></li>
+<li class="toc-level-2"><a href="#timeline">Timeline</a></li>
+<li class="toc-level-2"><a href="#scorecard">Scorecard</a></li>
+<li class="toc-level-2"><a href="#what-is-not-built-here">What is not built here</a></li>
+<li class="toc-level-2"><a href="#sources-and-limits">Sources and limits</a></li>
+</ul>
+</nav>
+<main class="guide">
+<h1>A podcast pipeline, built four times</h1>
+<p class="meta">Added on <time datetime="2026-12-13">2026-12-13</time></p>
+<p class="lede">This page takes one job, which is turning a raw podcast recording into a published episode, short clips and a blog post, and writes it in Haskell four times. Each version fixes something that the version before it could not do.</p>
+<p>The job, the step times, the five questions and the four layers all come from the last message of <a href="https://claude.ai/share/b61b4f3e-e81f-4535-8bb6-254720fa6a1f">the shared chat</a>. The code on this page is new. Every code block is a complete file that I ran with GHC 9.14.1 on this machine, and the output shown under each block is the output that run produced. The files use only the <code>base</code> library, so <code>runghc Layer4.hs</code> works with nothing else installed.</p>
+
+<h2 id="the-job"><a class="anchor" href="#the-job">The job</a></h2>
+<p>A one-hour recording goes in. Ten steps turn it into three things that are out in the world. The table lists what each step needs and what it gives back.</p>
+<div class="table-wrap">
+<table>
+  <tr><th>Step</th><th>It needs</th><th>It gives</th><th class="num">Minutes</th></tr>
+  <tr><td>Clean audio</td><td>raw audio</td><td>clean audio</td><td class="num">5</td></tr>
+  <tr><td>Transcribe</td><td>raw audio</td><td>transcript</td><td class="num">8</td></tr>
+  <tr><td>Write show notes</td><td>transcript</td><td>show notes</td><td class="num">2</td></tr>
+  <tr><td>Mark chapters</td><td>transcript</td><td>chapters</td><td class="num">1</td></tr>
+  <tr><td>Find highlights</td><td>transcript</td><td>highlights</td><td class="num">2</td></tr>
+  <tr><td>Cut clips</td><td>clean audio and highlights</td><td>clips</td><td class="num">3</td></tr>
+  <tr><td>Write blog post</td><td>transcript</td><td>blog post</td><td class="num">3</td></tr>
+  <tr><td>Publish episode</td><td>clean audio, show notes and chapters</td><td>receipt</td><td class="num">2</td></tr>
+  <tr><td>Post clips</td><td>clips</td><td>receipt</td><td class="num">1</td></tr>
+  <tr><td>Post blog</td><td>blog post</td><td>receipt</td><td class="num">1</td></tr>
+</table>
+</div>
+
+<figure>
+  <div class="scroll"><svg id="graph" viewBox="0 0 860 310" role="img" aria-label="Which step feeds which"></svg></div>
+  <figcaption>An arrow from one step to another means that the second step needs what the first step makes. The four coloured arrows are the part that causes trouble in layer 3.</figcaption>
+</figure>
+
+<h3 id="the-five-questions"><a class="anchor" href="#the-five-questions">The five questions</a></h3>
+<p>These are the questions from the chat. Each layer is judged by how many of them it can answer.</p>
+<ol>
+  <li>Can it publish the episode?</li>
+  <li>Can it do so quickly, by running steps at the same time when neither needs the other?</li>
+  <li>Can it say how long the job will take before it runs anything?</li>
+  <li>Can it print the plan before it runs anything?</li>
+  <li>Does it refuse a plan that makes no sense, such as cutting clips out of the blog post?</li>
+</ol>
+
+<h3 id="the-shortest-possible-time-worked-out-by-hand"><a class="anchor" href="#the-shortest-possible-time-worked-out-by-hand">The shortest possible time, worked out by hand</a></h3>
+<p>The longest chain is the one that ends in posting the clips. Transcribing finishes at minute 8. Finding highlights finishes at minute 10. The clean audio has been ready since minute 5, so cutting clips starts at minute 10 and finishes at minute 13. Posting the clips finishes at minute 14. The episode goes live at minute 12 and the blog is posted at minute 12, so both are done earlier.</p>
+<p>The answer is therefore <strong>14 minutes</strong>. Doing the ten steps one after another takes 5 + 8 + 2 + 1 + 2 + 3 + 3 + 2 + 1 + 1 = <strong>28 minutes</strong>. Both numbers are confirmed by the runs below.</p>
+
+<h2 id="layer-1-plain-functions"><a class="anchor" href="#layer-1-plain-functions">Layer 1: plain functions</a></h2>
+<p>Each thing gets its own type and each step is an ordinary function. The whole job is one more function that names each result and passes it on.</p>
+<div class="block"><div class="bar"><span>Layer1.hs</span><button>Copy</button></div><pre><code><span class="hljs-keyword">module</span> <span class="hljs-type">Main</span> <span class="hljs-keyword">where</span>
+
+<span class="hljs-comment">-- The "things". Each one gets its own type, so they cannot be mixed up.</span>
+<span class="hljs-keyword">newtype</span> <span class="hljs-type">RawAudio</span>   = <span class="hljs-type">RawAudio</span> <span class="hljs-type">String</span>
+<span class="hljs-keyword">newtype</span> <span class="hljs-type">CleanAudio</span> = <span class="hljs-type">CleanAudio</span> <span class="hljs-type">String</span>
+<span class="hljs-keyword">newtype</span> <span class="hljs-type">Transcript</span> = <span class="hljs-type">Transcript</span> <span class="hljs-type">String</span>
+<span class="hljs-keyword">newtype</span> <span class="hljs-type">ShowNotes</span>  = <span class="hljs-type">ShowNotes</span> <span class="hljs-type">String</span>
+<span class="hljs-keyword">newtype</span> <span class="hljs-type">Chapters</span>   = <span class="hljs-type">Chapters</span> <span class="hljs-type">String</span>
+<span class="hljs-keyword">newtype</span> <span class="hljs-type">Highlights</span> = <span class="hljs-type">Highlights</span> <span class="hljs-type">String</span>
+<span class="hljs-keyword">newtype</span> <span class="hljs-type">Clips</span>      = <span class="hljs-type">Clips</span> <span class="hljs-type">String</span>
+<span class="hljs-keyword">newtype</span> <span class="hljs-type">BlogPost</span>   = <span class="hljs-type">BlogPost</span> <span class="hljs-type">String</span>
+<span class="hljs-keyword">newtype</span> <span class="hljs-type">Receipt</span>    = <span class="hljs-type">Receipt</span> <span class="hljs-type">String</span> <span class="hljs-keyword">deriving</span> <span class="hljs-type">Show</span>
+
+<span class="hljs-comment">-- The steps. Each one is an ordinary function from one thing to another.</span>
+cleanAudio :: <span class="hljs-type">RawAudio</span> -&gt; <span class="hljs-type">CleanAudio</span>
+cleanAudio (<span class="hljs-type">RawAudio</span> a) = <span class="hljs-type">CleanAudio</span> (<span class="hljs-string">"clean("</span> ++ a ++ <span class="hljs-string">")"</span>)
+
+transcribe :: <span class="hljs-type">RawAudio</span> -&gt; <span class="hljs-type">Transcript</span>
+transcribe (<span class="hljs-type">RawAudio</span> a) = <span class="hljs-type">Transcript</span> (<span class="hljs-string">"words("</span> ++ a ++ <span class="hljs-string">")"</span>)
+
+writeNotes :: <span class="hljs-type">Transcript</span> -&gt; <span class="hljs-type">ShowNotes</span>
+writeNotes (<span class="hljs-type">Transcript</span> t) = <span class="hljs-type">ShowNotes</span> (<span class="hljs-string">"notes("</span> ++ t ++ <span class="hljs-string">")"</span>)
+
+markChapters :: <span class="hljs-type">Transcript</span> -&gt; <span class="hljs-type">Chapters</span>
+markChapters (<span class="hljs-type">Transcript</span> t) = <span class="hljs-type">Chapters</span> (<span class="hljs-string">"chapters("</span> ++ t ++ <span class="hljs-string">")"</span>)
+
+findHighlights :: <span class="hljs-type">Transcript</span> -&gt; <span class="hljs-type">Highlights</span>
+findHighlights (<span class="hljs-type">Transcript</span> t) = <span class="hljs-type">Highlights</span> (<span class="hljs-string">"highlights("</span> ++ t ++ <span class="hljs-string">")"</span>)
+
+cutClips :: <span class="hljs-type">CleanAudio</span> -&gt; <span class="hljs-type">Highlights</span> -&gt; <span class="hljs-type">Clips</span>
+cutClips (<span class="hljs-type">CleanAudio</span> a) (<span class="hljs-type">Highlights</span> h) = <span class="hljs-type">Clips</span> (<span class="hljs-string">"clips("</span> ++ a ++ <span class="hljs-string">", "</span> ++ h ++ <span class="hljs-string">")"</span>)
+
+writeBlog :: <span class="hljs-type">Transcript</span> -&gt; <span class="hljs-type">BlogPost</span>
+writeBlog (<span class="hljs-type">Transcript</span> t) = <span class="hljs-type">BlogPost</span> (<span class="hljs-string">"blog("</span> ++ t ++ <span class="hljs-string">")"</span>)
+
+publishEpisode :: <span class="hljs-type">CleanAudio</span> -&gt; <span class="hljs-type">ShowNotes</span> -&gt; <span class="hljs-type">Chapters</span> -&gt; <span class="hljs-type">Receipt</span>
+publishEpisode (<span class="hljs-type">CleanAudio</span> a) (<span class="hljs-type">ShowNotes</span> n) (<span class="hljs-type">Chapters</span> c) =
+  <span class="hljs-type">Receipt</span> (<span class="hljs-string">"episode is live: "</span> ++ a ++ <span class="hljs-string">" + "</span> ++ n ++ <span class="hljs-string">" + "</span> ++ c)
+
+postClips :: <span class="hljs-type">Clips</span> -&gt; <span class="hljs-type">Receipt</span>
+postClips (<span class="hljs-type">Clips</span> c) = <span class="hljs-type">Receipt</span> (<span class="hljs-string">"clips are posted: "</span> ++ c)
+
+postBlog :: <span class="hljs-type">BlogPost</span> -&gt; <span class="hljs-type">Receipt</span>
+postBlog (<span class="hljs-type">BlogPost</span> b) = <span class="hljs-type">Receipt</span> (<span class="hljs-string">"blog is posted: "</span> ++ b)
+
+<span class="hljs-comment">-- The whole job. The wiring is written out with ordinary variable names.</span>
+publish :: <span class="hljs-type">RawAudio</span> -&gt; [<span class="hljs-type">Receipt</span>]
+publish raw =
+  [ publishEpisode clean notes chapters
+  , postClips clips
+  , postBlog blog
+  ]
+  <span class="hljs-keyword">where</span>
+    clean      = cleanAudio raw
+    transcript = transcribe raw
+    notes      = writeNotes transcript
+    chapters   = markChapters transcript
+    highlights = findHighlights transcript
+    clips      = cutClips clean highlights
+    blog       = writeBlog transcript
+
+<span class="hljs-comment">-- Question 5 is already answered. This line does not compile:</span>
+<span class="hljs-comment">--   clips = cutClips clean blog</span>
+<span class="hljs-comment">-- GHC says it expected a Highlights and was given a BlogPost.</span>
+
+main :: <span class="hljs-type">IO</span> ()
+main = mapM_ print (publish (<span class="hljs-type">RawAudio</span> <span class="hljs-string">"ep42"</span>))</code></pre></div>
+<div class="block out"><div class="bar"><span>output of runghc Layer1.hs</span></div><pre><code>Receipt "episode is live: clean(ep42) + notes(words(ep42)) + chapters(words(ep42))"
+Receipt "clips are posted: clips(clean(ep42), highlights(words(ep42)))"
+Receipt "blog is posted: blog(words(ep42))"</code></pre></div>
+<div class="verdict">
+  <div><h4 class="yes">What it answers</h4><ul>
+    <li>It answers question 1, because the three receipts come out.</li>
+    <li>It answers question 5. When I changed the clips line to <code>cutClips clean blog</code>, GHC refused to build it, and the message is shown below.</li>
+  </ul></div>
+  <div><h4 class="no">What it cannot answer</h4><ul>
+    <li>Question 2 has no meaning here, because these functions take no time and touch nothing outside the program.</li>
+    <li>Questions 3 and 4 cannot be answered. <code>publish</code> is a function, and the only thing you can do with a function is call it. You cannot ask it which steps are inside.</li>
+  </ul></div>
+</div>
+<div class="block out"><div class="bar"><span>what GHC says when the clips line is changed to: cutClips clean blog</span></div><pre><code>
+Layer1.hs:59:33: error:
+    • Couldn't match expected type ‘Highlights’
+                  with actual type ‘BlogPost’
+    • In the second argument of ‘cutClips’, namely ‘blog’
+      In the expression: cutClips clean blog
+      In an equation for ‘clips’: clips = cutClips clean blog
+   |
+59 |     clips      = cutClips clean blog
+   |                                 ^^^^</code></pre></div>
+<p>The lesson to carry forward is that plain types already keep the wiring honest. The wires are the variable names, and the compiler checks every one. The later layers have to work to keep this.</p>
+
+<h2 id="layer-2-functions-that-take-time"><a class="anchor" href="#layer-2-functions-that-take-time">Layer 2: functions that take time</a></h2>
+<p>Each step now sleeps for its number of minutes and prints a line when it finishes. One pretend minute lasts a tenth of a second. The file has two versions of the job. The first runs the steps one after another. The second starts each step in the background as soon as the things it needs are ready.</p>
+<div class="block"><div class="bar"><span>Layer2.hs</span><button>Copy</button></div><pre><code><span class="hljs-keyword">module</span> <span class="hljs-type">Main</span> <span class="hljs-keyword">where</span>
+
+<span class="hljs-keyword">import</span> <span class="hljs-type">Control</span>.<span class="hljs-type">Concurrent</span> (forkIO, threadDelay)
+<span class="hljs-keyword">import</span> <span class="hljs-type">Control</span>.<span class="hljs-type">Concurrent</span>.<span class="hljs-type">MVar</span> (newEmptyMVar, putMVar, readMVar)
+<span class="hljs-keyword">import</span> <span class="hljs-type">GHC</span>.<span class="hljs-type">Clock</span> (getMonotonicTime)
+<span class="hljs-keyword">import</span> <span class="hljs-type">System</span>.<span class="hljs-type">IO</span> (<span class="hljs-type">BufferMode</span> (<span class="hljs-type">LineBuffering</span>), hSetBuffering, stdout)
+
+<span class="hljs-keyword">newtype</span> <span class="hljs-type">RawAudio</span>   = <span class="hljs-type">RawAudio</span> <span class="hljs-type">String</span>
+<span class="hljs-keyword">newtype</span> <span class="hljs-type">CleanAudio</span> = <span class="hljs-type">CleanAudio</span> <span class="hljs-type">String</span>
+<span class="hljs-keyword">newtype</span> <span class="hljs-type">Transcript</span> = <span class="hljs-type">Transcript</span> <span class="hljs-type">String</span>
+<span class="hljs-keyword">newtype</span> <span class="hljs-type">ShowNotes</span>  = <span class="hljs-type">ShowNotes</span> <span class="hljs-type">String</span>
+<span class="hljs-keyword">newtype</span> <span class="hljs-type">Chapters</span>   = <span class="hljs-type">Chapters</span> <span class="hljs-type">String</span>
+<span class="hljs-keyword">newtype</span> <span class="hljs-type">Highlights</span> = <span class="hljs-type">Highlights</span> <span class="hljs-type">String</span>
+<span class="hljs-keyword">newtype</span> <span class="hljs-type">Clips</span>      = <span class="hljs-type">Clips</span> <span class="hljs-type">String</span>
+<span class="hljs-keyword">newtype</span> <span class="hljs-type">BlogPost</span>   = <span class="hljs-type">BlogPost</span> <span class="hljs-type">String</span>
+<span class="hljs-keyword">newtype</span> <span class="hljs-type">Receipt</span>    = <span class="hljs-type">Receipt</span> <span class="hljs-type">String</span> <span class="hljs-keyword">deriving</span> <span class="hljs-type">Show</span>
+
+<span class="hljs-comment">-- One pretend minute lasts a tenth of a real second.</span>
+minute :: <span class="hljs-type">Int</span>
+minute = 100000
+
+<span class="hljs-comment">-- Every step now takes time and says when it has finished.</span>
+work :: <span class="hljs-type">String</span> -&gt; <span class="hljs-type">Int</span> -&gt; <span class="hljs-type">IO</span> ()
+work name mins = <span class="hljs-keyword">do</span>
+  threadDelay (mins * minute)
+  putStrLn (<span class="hljs-string">"  done: "</span> ++ name)
+
+cleanAudio :: <span class="hljs-type">RawAudio</span> -&gt; <span class="hljs-type">IO</span> <span class="hljs-type">CleanAudio</span>
+cleanAudio (<span class="hljs-type">RawAudio</span> a) = <span class="hljs-keyword">do</span> work <span class="hljs-string">"clean audio"</span> 5; pure (<span class="hljs-type">CleanAudio</span> (<span class="hljs-string">"clean("</span> ++ a ++ <span class="hljs-string">")"</span>))
+
+transcribe :: <span class="hljs-type">RawAudio</span> -&gt; <span class="hljs-type">IO</span> <span class="hljs-type">Transcript</span>
+transcribe (<span class="hljs-type">RawAudio</span> a) = <span class="hljs-keyword">do</span> work <span class="hljs-string">"transcribe"</span> 8; pure (<span class="hljs-type">Transcript</span> (<span class="hljs-string">"words("</span> ++ a ++ <span class="hljs-string">")"</span>))
+
+writeNotes :: <span class="hljs-type">Transcript</span> -&gt; <span class="hljs-type">IO</span> <span class="hljs-type">ShowNotes</span>
+writeNotes (<span class="hljs-type">Transcript</span> t) = <span class="hljs-keyword">do</span> work <span class="hljs-string">"write show notes"</span> 2; pure (<span class="hljs-type">ShowNotes</span> (<span class="hljs-string">"notes("</span> ++ t ++ <span class="hljs-string">")"</span>))
+
+markChapters :: <span class="hljs-type">Transcript</span> -&gt; <span class="hljs-type">IO</span> <span class="hljs-type">Chapters</span>
+markChapters (<span class="hljs-type">Transcript</span> t) = <span class="hljs-keyword">do</span> work <span class="hljs-string">"mark chapters"</span> 1; pure (<span class="hljs-type">Chapters</span> (<span class="hljs-string">"chapters("</span> ++ t ++ <span class="hljs-string">")"</span>))
+
+findHighlights :: <span class="hljs-type">Transcript</span> -&gt; <span class="hljs-type">IO</span> <span class="hljs-type">Highlights</span>
+findHighlights (<span class="hljs-type">Transcript</span> t) = <span class="hljs-keyword">do</span> work <span class="hljs-string">"find highlights"</span> 2; pure (<span class="hljs-type">Highlights</span> (<span class="hljs-string">"highlights("</span> ++ t ++ <span class="hljs-string">")"</span>))
+
+cutClips :: <span class="hljs-type">CleanAudio</span> -&gt; <span class="hljs-type">Highlights</span> -&gt; <span class="hljs-type">IO</span> <span class="hljs-type">Clips</span>
+cutClips (<span class="hljs-type">CleanAudio</span> a) (<span class="hljs-type">Highlights</span> h) = <span class="hljs-keyword">do</span> work <span class="hljs-string">"cut clips"</span> 3; pure (<span class="hljs-type">Clips</span> (<span class="hljs-string">"clips("</span> ++ a ++ <span class="hljs-string">", "</span> ++ h ++ <span class="hljs-string">")"</span>))
+
+writeBlog :: <span class="hljs-type">Transcript</span> -&gt; <span class="hljs-type">IO</span> <span class="hljs-type">BlogPost</span>
+writeBlog (<span class="hljs-type">Transcript</span> t) = <span class="hljs-keyword">do</span> work <span class="hljs-string">"write blog post"</span> 3; pure (<span class="hljs-type">BlogPost</span> (<span class="hljs-string">"blog("</span> ++ t ++ <span class="hljs-string">")"</span>))
+
+publishEpisode :: <span class="hljs-type">CleanAudio</span> -&gt; <span class="hljs-type">ShowNotes</span> -&gt; <span class="hljs-type">Chapters</span> -&gt; <span class="hljs-type">IO</span> <span class="hljs-type">Receipt</span>
+publishEpisode _ _ _ = <span class="hljs-keyword">do</span> work <span class="hljs-string">"publish episode"</span> 2; pure (<span class="hljs-type">Receipt</span> <span class="hljs-string">"episode is live"</span>)
+
+postClips :: <span class="hljs-type">Clips</span> -&gt; <span class="hljs-type">IO</span> <span class="hljs-type">Receipt</span>
+postClips _ = <span class="hljs-keyword">do</span> work <span class="hljs-string">"post clips"</span> 1; pure (<span class="hljs-type">Receipt</span> <span class="hljs-string">"clips are posted"</span>)
+
+postBlog :: <span class="hljs-type">BlogPost</span> -&gt; <span class="hljs-type">IO</span> <span class="hljs-type">Receipt</span>
+postBlog _ = <span class="hljs-keyword">do</span> work <span class="hljs-string">"post blog"</span> 1; pure (<span class="hljs-type">Receipt</span> <span class="hljs-string">"blog is posted"</span>)
+
+<span class="hljs-comment">-- Version A: one step after another. This is layer 1 with "&lt;-" in place of "=".</span>
+publishSlow :: <span class="hljs-type">RawAudio</span> -&gt; <span class="hljs-type">IO</span> [<span class="hljs-type">Receipt</span>]
+publishSlow raw = <span class="hljs-keyword">do</span>
+  clean      &lt;- cleanAudio raw
+  transcript &lt;- transcribe raw
+  notes      &lt;- writeNotes transcript
+  chapters   &lt;- markChapters transcript
+  highlights &lt;- findHighlights transcript
+  clips      &lt;- cutClips clean highlights
+  blog       &lt;- writeBlog transcript
+  r1 &lt;- publishEpisode clean notes chapters
+  r2 &lt;- postClips clips
+  r3 &lt;- postBlog blog
+  pure [r1, r2, r3]
+
+<span class="hljs-comment">-- "spawn" starts an action in the background straight away. What it hands</span>
+<span class="hljs-comment">-- back is a second action that waits for the result. Waiting twice is fine.</span>
+spawn :: <span class="hljs-type">IO</span> a -&gt; <span class="hljs-type">IO</span> (<span class="hljs-type">IO</span> a)
+spawn action = <span class="hljs-keyword">do</span>
+  box &lt;- newEmptyMVar
+  _ &lt;- forkIO (action &gt;&gt;= putMVar box)
+  pure (readMVar box)
+
+<span class="hljs-comment">-- Version B: every step starts as soon as the things it needs are ready.</span>
+publishFast :: <span class="hljs-type">RawAudio</span> -&gt; <span class="hljs-type">IO</span> [<span class="hljs-type">Receipt</span>]
+publishFast raw = <span class="hljs-keyword">do</span>
+  waitClean      &lt;- spawn (cleanAudio raw)
+  waitTranscript &lt;- spawn (transcribe raw)
+  waitNotes      &lt;- spawn (waitTranscript &gt;&gt;= writeNotes)
+  waitChapters   &lt;- spawn (waitTranscript &gt;&gt;= markChapters)
+  waitHighlights &lt;- spawn (waitTranscript &gt;&gt;= findHighlights)
+  waitBlog       &lt;- spawn (waitTranscript &gt;&gt;= writeBlog)
+  waitClips      &lt;- spawn (<span class="hljs-keyword">do</span> clean &lt;- waitClean
+                              highlights &lt;- waitHighlights
+                              cutClips clean highlights)
+  waitEpisode    &lt;- spawn (<span class="hljs-keyword">do</span> clean &lt;- waitClean
+                              notes &lt;- waitNotes
+                              chapters &lt;- waitChapters
+                              publishEpisode clean notes chapters)
+  waitClipsOut   &lt;- spawn (waitClips &gt;&gt;= postClips)
+  waitBlogOut    &lt;- spawn (waitBlog &gt;&gt;= postBlog)
+  sequence [waitEpisode, waitClipsOut, waitBlogOut]
+
+<span class="hljs-comment">-- Runs a job and reports how many pretend minutes it took.</span>
+timed :: <span class="hljs-type">String</span> -&gt; <span class="hljs-type">IO</span> a -&gt; <span class="hljs-type">IO</span> a
+timed label job = <span class="hljs-keyword">do</span>
+  putStrLn label
+  t0 &lt;- getMonotonicTime
+  result &lt;- job
+  t1 &lt;- getMonotonicTime
+  <span class="hljs-keyword">let</span> mins = round ((t1 - t0) * 1000000 / fromIntegral minute) :: <span class="hljs-type">Int</span>
+  putStrLn (<span class="hljs-string">"  total: "</span> ++ show mins ++ <span class="hljs-string">" minutes"</span>)
+  pure result
+
+main :: <span class="hljs-type">IO</span> ()
+main = <span class="hljs-keyword">do</span>
+  hSetBuffering stdout <span class="hljs-type">LineBuffering</span>   <span class="hljs-comment">-- keeps printed lines from mixing</span>
+  _ &lt;- timed <span class="hljs-string">"one after another"</span> (publishSlow (<span class="hljs-type">RawAudio</span> <span class="hljs-string">"ep42"</span>))
+  _ &lt;- timed <span class="hljs-string">"as parallel as possible"</span> (publishFast (<span class="hljs-type">RawAudio</span> <span class="hljs-string">"ep42"</span>))
+  pure ()
+
+<span class="hljs-comment">-- Question 3 cannot be answered here. "publishFast raw" is a value of type</span>
+<span class="hljs-comment">-- IO [Receipt]. The only thing Haskell lets you do with it is run it.</span>
+<span class="hljs-comment">-- There is no function of type  IO a -&gt; Int  that reads the minutes out.</span></code></pre></div>
+<div class="block out"><div class="bar"><span>output of runghc Layer2.hs</span></div><pre><code>one after another
+  done: clean audio
+  done: transcribe
+  done: write show notes
+  done: mark chapters
+  done: find highlights
+  done: cut clips
+  done: write blog post
+  done: publish episode
+  done: post clips
+  done: post blog
+  total: 28 minutes
+as parallel as possible
+  done: clean audio
+  done: transcribe
+  done: mark chapters
+  done: write show notes
+  done: find highlights
+  done: write blog post
+  done: publish episode
+  done: post blog
+  done: cut clips
+  done: post clips
+  total: 14 minutes</code></pre></div>
+<div class="verdict">
+  <div><h4 class="yes">What it answers</h4><ul>
+    <li>It answers questions 1 and 5 in the same way as layer 1.</li>
+    <li>It answers question 2. The fast version measured 14 minutes, which is the number worked out by hand.</li>
+  </ul></div>
+  <div><h4 class="no">What it cannot answer</h4><ul>
+    <li>It cannot answer question 3. I had to run the job to learn that it takes 14 minutes. A value of type <code>IO [Receipt]</code> can be run, but it cannot be opened and read.</li>
+    <li>It cannot answer question 4 for the same reason.</li>
+    <li>The order of work was decided by me, by hand, inside <code>publishFast</code>. If a step is added, I have to work out again where it goes.</li>
+  </ul></div>
+</div>
+<p>The problem in this layer is that the plan exists only in my head and in the order of the lines. The program does the plan but does not hold it as something it can look at. The next layer fixes exactly that.</p>
+<p class="small">The <code>spawn</code> helper is a small stand-in that I wrote so the file needs no extra packages. It does not deal with a step that fails. The <code>async</code> package, which the chat names, is the usual tool for this in real code (<a href="https://hackage.haskell.org/package/async/docs/Control-Concurrent-Async.html">its documentation</a>).</p>
+
+<h2 id="layer-3-the-plan-as-a-tree"><a class="anchor" href="#layer-3-the-plan-as-a-tree">Layer 3: the plan as a tree</a></h2>
+<p>The plan becomes a value. It is the tree from the first message of the chat. A leaf is one step, and a group is a list of smaller plans that run either one after another or at the same time. Because the plan is a value, more than one function can walk over it. One function does the work, one adds up the minutes, and one prints the outline.</p>
+<div class="block"><div class="bar"><span>Layer3.hs</span><button>Copy</button></div><pre><code><span class="hljs-keyword">module</span> <span class="hljs-type">Main</span> <span class="hljs-keyword">where</span>
+
+<span class="hljs-keyword">import</span> <span class="hljs-type">Control</span>.<span class="hljs-type">Concurrent</span> (forkIO, threadDelay)
+<span class="hljs-keyword">import</span> <span class="hljs-type">Control</span>.<span class="hljs-type">Concurrent</span>.<span class="hljs-type">MVar</span> (newEmptyMVar, putMVar, takeMVar)
+<span class="hljs-keyword">import</span> <span class="hljs-type">Data</span>.<span class="hljs-type">IORef</span> (<span class="hljs-type">IORef</span>, atomicModifyIORef', newIORef, readIORef)
+<span class="hljs-keyword">import</span> <span class="hljs-type">Data</span>.<span class="hljs-type">Maybe</span> (fromMaybe)
+<span class="hljs-keyword">import</span> <span class="hljs-type">GHC</span>.<span class="hljs-type">Clock</span> (getMonotonicTime)
+<span class="hljs-keyword">import</span> <span class="hljs-type">System</span>.<span class="hljs-type">IO</span> (<span class="hljs-type">BufferMode</span> (<span class="hljs-type">LineBuffering</span>), hSetBuffering, stdout)
+
+<span class="hljs-comment">-- The plan is now a value. This is the tree from the first message of the chat.</span>
+<span class="hljs-keyword">data</span> <span class="hljs-type">Mode</span> = <span class="hljs-type">Seq</span> | <span class="hljs-type">Par</span>
+
+<span class="hljs-keyword">data</span> <span class="hljs-type">Step</span> a
+  = <span class="hljs-type">Leaf</span> a
+  | <span class="hljs-type">Group</span> <span class="hljs-type">Mode</span> [<span class="hljs-type">Step</span> a]
+
+<span class="hljs-comment">-- A leaf has a name, an estimate in minutes, and something to do.</span>
+<span class="hljs-keyword">data</span> <span class="hljs-type">Task</span> = <span class="hljs-type">Task</span>
+  { taskName    :: <span class="hljs-type">String</span>
+  , taskMinutes :: <span class="hljs-type">Int</span>
+  , taskAction  :: <span class="hljs-type">Shelf</span> -&gt; <span class="hljs-type">IO</span> ()
+  }
+
+<span class="hljs-comment">-- A tree has no wires, so the steps cannot hand results to each other.</span>
+<span class="hljs-comment">-- They all read from and write to one shared shelf of labelled strings.</span>
+<span class="hljs-keyword">type</span> <span class="hljs-type">Shelf</span> = <span class="hljs-type">IORef</span> [(<span class="hljs-type">String</span>, <span class="hljs-type">String</span>)]
+
+put :: <span class="hljs-type">Shelf</span> -&gt; <span class="hljs-type">String</span> -&gt; <span class="hljs-type">String</span> -&gt; <span class="hljs-type">IO</span> ()
+put shelf label value = atomicModifyIORef' shelf (\items -&gt; ((label, value) : items, ()))
+
+get :: <span class="hljs-type">Shelf</span> -&gt; <span class="hljs-type">String</span> -&gt; <span class="hljs-type">IO</span> <span class="hljs-type">String</span>
+get shelf label = fromMaybe <span class="hljs-string">"NOTHING"</span> . lookup label &lt;$&gt; readIORef shelf
+
+minute :: <span class="hljs-type">Int</span>
+minute = 100000
+
+<span class="hljs-comment">-- A step that reads some labels, takes some time, and writes one label.</span>
+task :: <span class="hljs-type">String</span> -&gt; <span class="hljs-type">Int</span> -&gt; [<span class="hljs-type">String</span>] -&gt; <span class="hljs-type">String</span> -&gt; <span class="hljs-type">Step</span> <span class="hljs-type">Task</span>
+task name mins inputs output = <span class="hljs-type">Leaf</span> (<span class="hljs-type">Task</span> name mins action)
+  <span class="hljs-keyword">where</span>
+    action shelf = <span class="hljs-keyword">do</span>
+      values &lt;- mapM (get shelf) inputs
+      threadDelay (mins * minute)
+      put shelf output (output ++ show values)
+      putStrLn (<span class="hljs-string">"  done: "</span> ++ name)
+
+<span class="hljs-comment">-- Interpreter 1: do the work.</span>
+run :: <span class="hljs-type">Shelf</span> -&gt; <span class="hljs-type">Step</span> <span class="hljs-type">Task</span> -&gt; <span class="hljs-type">IO</span> ()
+run shelf (<span class="hljs-type">Leaf</span> t)         = taskAction t shelf
+run shelf (<span class="hljs-type">Group</span> <span class="hljs-type">Seq</span> kids) = mapM_ (run shelf) kids
+run shelf (<span class="hljs-type">Group</span> <span class="hljs-type">Par</span> kids) = <span class="hljs-keyword">do</span>
+  waits &lt;- mapM (spawn . run shelf) kids
+  sequence_ waits
+
+spawn :: <span class="hljs-type">IO</span> a -&gt; <span class="hljs-type">IO</span> (<span class="hljs-type">IO</span> a)
+spawn action = <span class="hljs-keyword">do</span>
+  box &lt;- newEmptyMVar
+  _ &lt;- forkIO (action &gt;&gt;= putMVar box)
+  pure (takeMVar box)
+
+<span class="hljs-comment">-- Interpreter 2: add up the time without doing any work.</span>
+<span class="hljs-comment">-- A sequence adds its parts. A parallel group takes its slowest part.</span>
+minutes :: <span class="hljs-type">Step</span> <span class="hljs-type">Task</span> -&gt; <span class="hljs-type">Int</span>
+minutes (<span class="hljs-type">Leaf</span> t)         = taskMinutes t
+minutes (<span class="hljs-type">Group</span> <span class="hljs-type">Seq</span> kids) = sum (map minutes kids)
+minutes (<span class="hljs-type">Group</span> <span class="hljs-type">Par</span> kids) = maximum (0 : map minutes kids)
+
+<span class="hljs-comment">-- Interpreter 3: print the plan without doing any work.</span>
+outline :: <span class="hljs-type">Step</span> <span class="hljs-type">Task</span> -&gt; [<span class="hljs-type">String</span>]
+outline (<span class="hljs-type">Leaf</span> t)          = [taskName t ++ <span class="hljs-string">" ("</span> ++ show (taskMinutes t) ++ <span class="hljs-string">" min)"</span>]
+outline (<span class="hljs-type">Group</span> mode kids) = label mode : map (<span class="hljs-string">"    "</span> ++) (concatMap outline kids)
+  <span class="hljs-keyword">where</span>
+    label <span class="hljs-type">Seq</span> = <span class="hljs-string">"one after another:"</span>
+    label <span class="hljs-type">Par</span> = <span class="hljs-string">"at the same time:"</span>
+
+<span class="hljs-comment">-- The best tree I could find. The argument is how long cleaning takes.</span>
+plan :: <span class="hljs-type">Int</span> -&gt; <span class="hljs-type">Step</span> <span class="hljs-type">Task</span>
+plan cleanMinutes =
+  <span class="hljs-type">Group</span> <span class="hljs-type">Seq</span>
+    [ <span class="hljs-type">Group</span> <span class="hljs-type">Par</span>
+        [ task <span class="hljs-string">"clean audio"</span> cleanMinutes [<span class="hljs-string">"raw"</span>] <span class="hljs-string">"clean"</span>
+        , task <span class="hljs-string">"transcribe"</span>  8            [<span class="hljs-string">"raw"</span>] <span class="hljs-string">"transcript"</span>
+        ]
+    , <span class="hljs-type">Group</span> <span class="hljs-type">Par</span>
+        [ <span class="hljs-type">Group</span> <span class="hljs-type">Seq</span>
+            [ task <span class="hljs-string">"write blog post"</span> 3 [<span class="hljs-string">"transcript"</span>] <span class="hljs-string">"blog"</span>
+            , task <span class="hljs-string">"post blog"</span>       1 [<span class="hljs-string">"blog"</span>]       <span class="hljs-string">"blog receipt"</span>
+            ]
+        , <span class="hljs-type">Group</span> <span class="hljs-type">Seq</span>
+            [ <span class="hljs-type">Group</span> <span class="hljs-type">Par</span>
+                [ task <span class="hljs-string">"write show notes"</span> 2 [<span class="hljs-string">"transcript"</span>] <span class="hljs-string">"notes"</span>
+                , task <span class="hljs-string">"mark chapters"</span>    1 [<span class="hljs-string">"transcript"</span>] <span class="hljs-string">"chapters"</span>
+                , task <span class="hljs-string">"find highlights"</span>  2 [<span class="hljs-string">"transcript"</span>] <span class="hljs-string">"highlights"</span>
+                ]
+            , <span class="hljs-type">Group</span> <span class="hljs-type">Par</span>
+                [ task <span class="hljs-string">"publish episode"</span> 2 [<span class="hljs-string">"clean"</span>, <span class="hljs-string">"notes"</span>, <span class="hljs-string">"chapters"</span>] <span class="hljs-string">"episode receipt"</span>
+                , <span class="hljs-type">Group</span> <span class="hljs-type">Seq</span>
+                    [ task <span class="hljs-string">"cut clips"</span>  3 [<span class="hljs-string">"clean"</span>, <span class="hljs-string">"highlights"</span>] <span class="hljs-string">"clips"</span>
+                    , task <span class="hljs-string">"post clips"</span> 1 [<span class="hljs-string">"clips"</span>]               <span class="hljs-string">"clips receipt"</span>
+                    ]
+                ]
+            ]
+        ]
+    ]
+
+<span class="hljs-comment">-- A wrong plan. It cuts the clips out of the blog post, and it does so</span>
+<span class="hljs-comment">-- before the blog post has been written. The compiler accepts it.</span>
+wrongPlan :: <span class="hljs-type">Step</span> <span class="hljs-type">Task</span>
+wrongPlan =
+  <span class="hljs-type">Group</span> <span class="hljs-type">Seq</span>
+    [ task <span class="hljs-string">"cut clips"</span>       3 [<span class="hljs-string">"blog"</span>]       <span class="hljs-string">"clips"</span>
+    , task <span class="hljs-string">"write blog post"</span> 3 [<span class="hljs-string">"transcript"</span>] <span class="hljs-string">"blog"</span>
+    ]
+
+timed :: <span class="hljs-type">IO</span> a -&gt; <span class="hljs-type">IO</span> a
+timed job = <span class="hljs-keyword">do</span>
+  t0 &lt;- getMonotonicTime
+  result &lt;- job
+  t1 &lt;- getMonotonicTime
+  <span class="hljs-keyword">let</span> mins = round ((t1 - t0) * 1000000 / fromIntegral minute) :: <span class="hljs-type">Int</span>
+  putStrLn (<span class="hljs-string">"  measured: "</span> ++ show mins ++ <span class="hljs-string">" minutes"</span>)
+  pure result
+
+main :: <span class="hljs-type">IO</span> ()
+main = <span class="hljs-keyword">do</span>
+  hSetBuffering stdout <span class="hljs-type">LineBuffering</span>   <span class="hljs-comment">-- keeps printed lines from mixing</span>
+  putStrLn <span class="hljs-string">"the plan, printed before anything runs:"</span>
+  mapM_ (putStrLn . (<span class="hljs-string">"  "</span> ++)) (outline (plan 5))
+  putStrLn (<span class="hljs-string">"predicted: "</span> ++ show (minutes (plan 5)) ++ <span class="hljs-string">" minutes"</span>)
+
+  putStrLn <span class="hljs-string">"running it:"</span>
+  shelf &lt;- newIORef [(<span class="hljs-string">"raw"</span>, <span class="hljs-string">"ep42"</span>)]
+  timed (run shelf (plan 5))
+
+  putStrLn (<span class="hljs-string">"predicted if cleaning takes 12 minutes: "</span> ++ show (minutes (plan 12)) ++ <span class="hljs-string">" minutes"</span>)
+
+  putStrLn <span class="hljs-string">"running the wrong plan:"</span>
+  shelf2 &lt;- newIORef [(<span class="hljs-string">"raw"</span>, <span class="hljs-string">"ep42"</span>)]
+  run shelf2 wrongPlan
+  clips &lt;- get shelf2 <span class="hljs-string">"clips"</span>
+  putStrLn (<span class="hljs-string">"  the clips are: "</span> ++ clips)</code></pre></div>
+<div class="block out"><div class="bar"><span>output of runghc Layer3.hs</span></div><pre><code>the plan, printed before anything runs:
+  one after another:
+      at the same time:
+          clean audio (5 min)
+          transcribe (8 min)
+      at the same time:
+          one after another:
+              write blog post (3 min)
+              post blog (1 min)
+          one after another:
+              at the same time:
+                  write show notes (2 min)
+                  mark chapters (1 min)
+                  find highlights (2 min)
+              at the same time:
+                  publish episode (2 min)
+                  one after another:
+                      cut clips (3 min)
+                      post clips (1 min)
+predicted: 14 minutes
+running it:
+  done: clean audio
+  done: transcribe
+  done: mark chapters
+  done: write show notes
+  done: find highlights
+  done: write blog post
+  done: publish episode
+  done: post blog
+  done: cut clips
+  done: post clips
+  measured: 14 minutes
+predicted if cleaning takes 12 minutes: 18 minutes
+running the wrong plan:
+  done: cut clips
+  done: write blog post
+  the clips are: clips["NOTHING"]</code></pre></div>
+<div class="verdict">
+  <div><h4 class="yes">What it answers</h4><ul>
+    <li>It answers questions 1 and 2. The run measured 14 minutes.</li>
+    <li>It answers question 3. <code>minutes</code> said 14 before anything ran, and the run agreed.</li>
+    <li>It answers question 4. <code>outline</code> printed the plan before anything ran.</li>
+  </ul></div>
+  <div><h4 class="no">What it lost or gets wrong</h4><ul>
+    <li>It lost question 5. The wrong plan compiled and ran, and the clips came out as <code>clips["NOTHING"]</code>.</li>
+    <li>It lost the wires. Steps pass results through a shared shelf of strings, because the tree has no place to say what goes where.</li>
+    <li>It cannot state what each step really needs. The next part explains this.</li>
+  </ul></div>
+</div>
+
+<h3 id="what-the-tree-cannot-say"><a class="anchor" href="#what-the-tree-cannot-say">What the tree cannot say</a></h3>
+<p>Look at the last line of numbers in the output. When cleaning takes 12 minutes, the tree predicts 18 minutes. The true answer is 16. Transcribing still finishes at minute 8 and highlights at minute 10. Cutting clips waits for the clean audio at minute 12, finishes at minute 15, and the clips are posted at minute 16.</p>
+<p>The tree loses two minutes because of its first group. That group says "clean and transcribe at the same time, and then everything else". The words "and then" make the show notes, the chapters, the highlights and the blog post wait for the clean audio, although none of them uses it. With the original time of 5 minutes this costs nothing, because cleaning finishes before transcribing does. That is luck in the numbers. The plan itself is still wrong about what depends on what.</p>
+<p>I could not find a tree that avoids this, and I believe none exists. The coloured arrows in the diagram at the top show the reason. Cutting clips needs both the clean audio and the transcript. Writing the blog post needs the transcript only. A tree can put two things side by side or one after the other, and it has no third option. If cleaning sits beside transcribing, the blog post waits for cleaning. If cleaning sits beside the blog post, then cutting clips, which needs cleaning, has to wait for the blog post.</p>
+<p class="small">There is a known result behind this. Plans that can be drawn as such a tree are called series-parallel, and they are exactly the ones that never contain this four-step zigzag. I am saying this from memory of a 1982 paper by Valdes, Tarjan and Lawler called "The Recognition of Series Parallel Digraphs". I did not open the paper to check it.</p>
+
+<h2 id="layer-4-the-plan-with-typed-wires"><a class="anchor" href="#layer-4-the-plan-with-typed-wires">Layer 4: the plan with typed wires</a></h2>
+<p>The plan stays a value, but each piece now carries two types. <code>Flow i o</code> is a piece of plan that takes an <code>i</code> and gives back an <code>o</code>. The whole breakdown of layer 3 comes from the tree having no wires, so this layer puts the wires back and has the compiler check them, as it did in layer 1.</p>
+<p>Start with one line from the file, the branch that makes the clips:</p>
+<div class="block"><pre><code>clips = (<span class="hljs-type">Fst</span> :** (<span class="hljs-type">Snd</span> :&gt;&gt; findHighlights)) :&gt;&gt; cutClips :&gt;&gt; postClips</code></pre></div>
+<p>Two wires come in, which are the clean audio and the transcript. <code>Fst</code> keeps the first wire as it is. <code>Snd :>> findHighlights</code> takes the second wire and turns it into highlights. <code>:**</code> puts those two results side by side, which gives exactly the pair that <code>cutClips</code> asks for. Three ways of joining pieces were enough to write the whole job.</p>
+<div class="table-wrap">
+<table>
+  <tr><th>Piece</th><th>What it means</th><th>Its type</th></tr>
+  <tr><td><code>f :>> g</code></td><td>Run <code>f</code> and feed what it gives into <code>g</code>.</td><td><code>Flow a b -> Flow b c -> Flow a c</code></td></tr>
+  <tr><td><code>f :** g</code></td><td>Give the same input to both and keep both results as a pair.</td><td><code>Flow a b -> Flow a c -> Flow a (b, c)</code></td></tr>
+  <tr><td><code>Fst</code> and <code>Snd</code></td><td>Out of a pair of wires, keep one.</td><td><code>Flow (a, b) a</code> and <code>Flow (a, b) b</code></td></tr>
+</table>
+</div>
+<div class="block"><div class="bar"><span>Layer4.hs</span><button>Copy</button></div><pre><code><span class="hljs-comment">{-# LANGUAGE GADTs #-}</span>
+<span class="hljs-keyword">module</span> <span class="hljs-type">Main</span> <span class="hljs-keyword">where</span>
+
+<span class="hljs-keyword">import</span> <span class="hljs-type">Control</span>.<span class="hljs-type">Concurrent</span> (forkIO, threadDelay)
+<span class="hljs-keyword">import</span> <span class="hljs-type">Control</span>.<span class="hljs-type">Concurrent</span>.<span class="hljs-type">MVar</span> (newEmptyMVar, putMVar, readMVar)
+<span class="hljs-keyword">import</span> <span class="hljs-type">GHC</span>.<span class="hljs-type">Clock</span> (getMonotonicTime)
+<span class="hljs-keyword">import</span> <span class="hljs-type">System</span>.<span class="hljs-type">IO</span> (<span class="hljs-type">BufferMode</span> (<span class="hljs-type">LineBuffering</span>), hSetBuffering, stdout)
+
+<span class="hljs-keyword">newtype</span> <span class="hljs-type">RawAudio</span>   = <span class="hljs-type">RawAudio</span> <span class="hljs-type">String</span>
+<span class="hljs-keyword">newtype</span> <span class="hljs-type">CleanAudio</span> = <span class="hljs-type">CleanAudio</span> <span class="hljs-type">String</span>
+<span class="hljs-keyword">newtype</span> <span class="hljs-type">Transcript</span> = <span class="hljs-type">Transcript</span> <span class="hljs-type">String</span>
+<span class="hljs-keyword">newtype</span> <span class="hljs-type">ShowNotes</span>  = <span class="hljs-type">ShowNotes</span> <span class="hljs-type">String</span>
+<span class="hljs-keyword">newtype</span> <span class="hljs-type">Chapters</span>   = <span class="hljs-type">Chapters</span> <span class="hljs-type">String</span>
+<span class="hljs-keyword">newtype</span> <span class="hljs-type">Highlights</span> = <span class="hljs-type">Highlights</span> <span class="hljs-type">String</span>
+<span class="hljs-keyword">newtype</span> <span class="hljs-type">Clips</span>      = <span class="hljs-type">Clips</span> <span class="hljs-type">String</span>
+<span class="hljs-keyword">newtype</span> <span class="hljs-type">BlogPost</span>   = <span class="hljs-type">BlogPost</span> <span class="hljs-type">String</span>
+<span class="hljs-keyword">newtype</span> <span class="hljs-type">Receipt</span>    = <span class="hljs-type">Receipt</span> <span class="hljs-type">String</span> <span class="hljs-keyword">deriving</span> <span class="hljs-type">Show</span>
+
+<span class="hljs-comment">-- The plan is still a value, but every piece now says what goes in and</span>
+<span class="hljs-comment">-- what comes out. "Flow i o" reads as "a box that takes an i and gives an o".</span>
+<span class="hljs-keyword">infixr</span> 1 :&gt;&gt;
+<span class="hljs-keyword">infixr</span> 3 :**
+
+<span class="hljs-keyword">data</span> <span class="hljs-type">Flow</span> i o <span class="hljs-keyword">where</span>
+  <span class="hljs-type">Step</span>  :: <span class="hljs-type">String</span> -&gt; <span class="hljs-type">Int</span> -&gt; (i -&gt; <span class="hljs-type">IO</span> o) -&gt; <span class="hljs-type">Flow</span> i o   <span class="hljs-comment">-- one named step</span>
+  (:&gt;&gt;) :: <span class="hljs-type">Flow</span> a b -&gt; <span class="hljs-type">Flow</span> b c -&gt; <span class="hljs-type">Flow</span> a c           <span class="hljs-comment">-- the output of one feeds the next</span>
+  (:**) :: <span class="hljs-type">Flow</span> a b -&gt; <span class="hljs-type">Flow</span> a c -&gt; <span class="hljs-type">Flow</span> a (b, c)      <span class="hljs-comment">-- the same input goes to both</span>
+  <span class="hljs-type">Fst</span>   :: <span class="hljs-type">Flow</span> (a, b) a                              <span class="hljs-comment">-- keep the first of two wires</span>
+  <span class="hljs-type">Snd</span>   :: <span class="hljs-type">Flow</span> (a, b) b                              <span class="hljs-comment">-- keep the second of two wires</span>
+
+minute :: <span class="hljs-type">Int</span>
+minute = 100000
+
+<span class="hljs-comment">-- Wraps an ordinary function as a step that takes some time.</span>
+step :: <span class="hljs-type">String</span> -&gt; <span class="hljs-type">Int</span> -&gt; (i -&gt; o) -&gt; <span class="hljs-type">Flow</span> i o
+step name mins f = <span class="hljs-type">Step</span> name mins $ \input -&gt; <span class="hljs-keyword">do</span>
+  threadDelay (mins * minute)
+  putStrLn (<span class="hljs-string">"  done: "</span> ++ name)
+  pure (f input)
+
+<span class="hljs-comment">-- The ten steps. The types are the same as in layer 1.</span>
+cleanAudio :: <span class="hljs-type">Int</span> -&gt; <span class="hljs-type">Flow</span> <span class="hljs-type">RawAudio</span> <span class="hljs-type">CleanAudio</span>
+cleanAudio mins = step <span class="hljs-string">"clean audio"</span> mins (\(<span class="hljs-type">RawAudio</span> a) -&gt; <span class="hljs-type">CleanAudio</span> (<span class="hljs-string">"clean("</span> ++ a ++ <span class="hljs-string">")"</span>))
+
+transcribe :: <span class="hljs-type">Flow</span> <span class="hljs-type">RawAudio</span> <span class="hljs-type">Transcript</span>
+transcribe = step <span class="hljs-string">"transcribe"</span> 8 (\(<span class="hljs-type">RawAudio</span> a) -&gt; <span class="hljs-type">Transcript</span> (<span class="hljs-string">"words("</span> ++ a ++ <span class="hljs-string">")"</span>))
+
+writeNotes :: <span class="hljs-type">Flow</span> <span class="hljs-type">Transcript</span> <span class="hljs-type">ShowNotes</span>
+writeNotes = step <span class="hljs-string">"write show notes"</span> 2 (\(<span class="hljs-type">Transcript</span> t) -&gt; <span class="hljs-type">ShowNotes</span> (<span class="hljs-string">"notes("</span> ++ t ++ <span class="hljs-string">")"</span>))
+
+markChapters :: <span class="hljs-type">Flow</span> <span class="hljs-type">Transcript</span> <span class="hljs-type">Chapters</span>
+markChapters = step <span class="hljs-string">"mark chapters"</span> 1 (\(<span class="hljs-type">Transcript</span> t) -&gt; <span class="hljs-type">Chapters</span> (<span class="hljs-string">"chapters("</span> ++ t ++ <span class="hljs-string">")"</span>))
+
+findHighlights :: <span class="hljs-type">Flow</span> <span class="hljs-type">Transcript</span> <span class="hljs-type">Highlights</span>
+findHighlights = step <span class="hljs-string">"find highlights"</span> 2 (\(<span class="hljs-type">Transcript</span> t) -&gt; <span class="hljs-type">Highlights</span> (<span class="hljs-string">"highlights("</span> ++ t ++ <span class="hljs-string">")"</span>))
+
+cutClips :: <span class="hljs-type">Flow</span> (<span class="hljs-type">CleanAudio</span>, <span class="hljs-type">Highlights</span>) <span class="hljs-type">Clips</span>
+cutClips = step <span class="hljs-string">"cut clips"</span> 3 (\(<span class="hljs-type">CleanAudio</span> a, <span class="hljs-type">Highlights</span> h) -&gt; <span class="hljs-type">Clips</span> (<span class="hljs-string">"clips("</span> ++ a ++ <span class="hljs-string">", "</span> ++ h ++ <span class="hljs-string">")"</span>))
+
+writeBlog :: <span class="hljs-type">Flow</span> <span class="hljs-type">Transcript</span> <span class="hljs-type">BlogPost</span>
+writeBlog = step <span class="hljs-string">"write blog post"</span> 3 (\(<span class="hljs-type">Transcript</span> t) -&gt; <span class="hljs-type">BlogPost</span> (<span class="hljs-string">"blog("</span> ++ t ++ <span class="hljs-string">")"</span>))
+
+publishEpisode :: <span class="hljs-type">Flow</span> (<span class="hljs-type">CleanAudio</span>, (<span class="hljs-type">ShowNotes</span>, <span class="hljs-type">Chapters</span>)) <span class="hljs-type">Receipt</span>
+publishEpisode = step <span class="hljs-string">"publish episode"</span> 2 (\_ -&gt; <span class="hljs-type">Receipt</span> <span class="hljs-string">"episode is live"</span>)
+
+postClips :: <span class="hljs-type">Flow</span> <span class="hljs-type">Clips</span> <span class="hljs-type">Receipt</span>
+postClips = step <span class="hljs-string">"post clips"</span> 1 (\_ -&gt; <span class="hljs-type">Receipt</span> <span class="hljs-string">"clips are posted"</span>)
+
+postBlog :: <span class="hljs-type">Flow</span> <span class="hljs-type">BlogPost</span> <span class="hljs-type">Receipt</span>
+postBlog = step <span class="hljs-string">"post blog"</span> 1 (\_ -&gt; <span class="hljs-type">Receipt</span> <span class="hljs-string">"blog is posted"</span>)
+
+<span class="hljs-comment">-- The whole job. After the first line there are two wires, the clean audio</span>
+<span class="hljs-comment">-- and the transcript. Each branch picks the wires it needs with Fst and Snd.</span>
+pipeline :: <span class="hljs-type">Int</span> -&gt; <span class="hljs-type">Flow</span> <span class="hljs-type">RawAudio</span> (<span class="hljs-type">Receipt</span>, (<span class="hljs-type">Receipt</span>, <span class="hljs-type">Receipt</span>))
+pipeline cleanMinutes =
+  (cleanAudio cleanMinutes :** transcribe) :&gt;&gt; (episode :** clips :** blog)
+  <span class="hljs-keyword">where</span>
+    episode = (<span class="hljs-type">Fst</span> :** (<span class="hljs-type">Snd</span> :&gt;&gt; (writeNotes :** markChapters))) :&gt;&gt; publishEpisode
+    clips   = (<span class="hljs-type">Fst</span> :** (<span class="hljs-type">Snd</span> :&gt;&gt; findHighlights)) :&gt;&gt; cutClips :&gt;&gt; postClips
+    blog    = <span class="hljs-type">Snd</span> :&gt;&gt; writeBlog :&gt;&gt; postBlog
+
+<span class="hljs-comment">-- Interpreter 1: do the work.</span>
+<span class="hljs-comment">--</span>
+<span class="hljs-comment">-- A Wire is a value that may not be ready yet. A single wire holds an</span>
+<span class="hljs-comment">-- action that waits for the value. Two wires side by side stay separate,</span>
+<span class="hljs-comment">-- so a step that needs only one of them does not wait for the other.</span>
+<span class="hljs-keyword">data</span> <span class="hljs-type">Wire</span> a <span class="hljs-keyword">where</span>
+  <span class="hljs-type">One</span> :: <span class="hljs-type">IO</span> a -&gt; <span class="hljs-type">Wire</span> a
+  <span class="hljs-type">Two</span> :: <span class="hljs-type">Wire</span> a -&gt; <span class="hljs-type">Wire</span> b -&gt; <span class="hljs-type">Wire</span> (a, b)
+
+await :: <span class="hljs-type">Wire</span> a -&gt; <span class="hljs-type">IO</span> a
+await (<span class="hljs-type">One</span> wait) = wait
+await (<span class="hljs-type">Two</span> a b)  = (,) &lt;$&gt; await a &lt;*&gt; await b
+
+spawn :: <span class="hljs-type">IO</span> a -&gt; <span class="hljs-type">IO</span> (<span class="hljs-type">IO</span> a)
+spawn action = <span class="hljs-keyword">do</span>
+  box &lt;- newEmptyMVar
+  _ &lt;- forkIO (action &gt;&gt;= putMVar box)
+  pure (readMVar box)
+
+<span class="hljs-comment">-- "start" sets every step going in the background and returns at once.</span>
+start :: <span class="hljs-type">Flow</span> i o -&gt; <span class="hljs-type">Wire</span> i -&gt; <span class="hljs-type">IO</span> (<span class="hljs-type">Wire</span> o)
+start (<span class="hljs-type">Step</span> _ _ f) w         = <span class="hljs-type">One</span> &lt;$&gt; spawn (await w &gt;&gt;= f)
+start (f :&gt;&gt; g)    w         = start f w &gt;&gt;= start g
+start (f :** g)    w         = <span class="hljs-type">Two</span> &lt;$&gt; start f w &lt;*&gt; start g w
+start <span class="hljs-type">Fst</span>          (<span class="hljs-type">Two</span> a _) = pure a
+start <span class="hljs-type">Fst</span>          (<span class="hljs-type">One</span> w)   = pure (<span class="hljs-type">One</span> (fst &lt;$&gt; w))
+start <span class="hljs-type">Snd</span>          (<span class="hljs-type">Two</span> _ b) = pure b
+start <span class="hljs-type">Snd</span>          (<span class="hljs-type">One</span> w)   = pure (<span class="hljs-type">One</span> (snd &lt;$&gt; w))
+
+run :: <span class="hljs-type">Flow</span> i o -&gt; i -&gt; <span class="hljs-type">IO</span> o
+run flow input = start flow (<span class="hljs-type">One</span> (pure input)) &gt;&gt;= await
+
+<span class="hljs-comment">-- Interpreter 2: work out the timetable without doing any work.</span>
+<span class="hljs-comment">-- It has the same five cases as "start". Where "start" passes around</span>
+<span class="hljs-comment">-- values that are not ready yet, this passes around the minute at which</span>
+<span class="hljs-comment">-- each wire will be ready.</span>
+<span class="hljs-keyword">data</span> <span class="hljs-type">Ready</span> = <span class="hljs-type">At</span> <span class="hljs-type">Int</span> | <span class="hljs-type">Both</span> <span class="hljs-type">Ready</span> <span class="hljs-type">Ready</span>
+
+latest :: <span class="hljs-type">Ready</span> -&gt; <span class="hljs-type">Int</span>
+latest (<span class="hljs-type">At</span> t)     = t
+latest (<span class="hljs-type">Both</span> a b) = max (latest a) (latest b)
+
+<span class="hljs-keyword">type</span> <span class="hljs-type">Row</span> = (<span class="hljs-type">String</span>, <span class="hljs-type">Int</span>, <span class="hljs-type">Int</span>)   <span class="hljs-comment">-- step name, starting minute, finishing minute</span>
+
+timetable :: <span class="hljs-type">Flow</span> i o -&gt; <span class="hljs-type">Ready</span> -&gt; ([<span class="hljs-type">Row</span>], <span class="hljs-type">Ready</span>)
+timetable (<span class="hljs-type">Step</span> name mins _) r = ([(name, begin, begin + mins)], <span class="hljs-type">At</span> (begin + mins))
+  <span class="hljs-keyword">where</span> begin = latest r
+timetable (f :&gt;&gt; g) r = (rows1 ++ rows2, r2)
+  <span class="hljs-keyword">where</span> (rows1, r1) = timetable f r
+        (rows2, r2) = timetable g r1
+timetable (f :** g) r = (rows1 ++ rows2, <span class="hljs-type">Both</span> r1 r2)
+  <span class="hljs-keyword">where</span> (rows1, r1) = timetable f r
+        (rows2, r2) = timetable g r
+timetable <span class="hljs-type">Fst</span> (<span class="hljs-type">Both</span> a _) = ([], a)
+timetable <span class="hljs-type">Fst</span> r          = ([], r)
+timetable <span class="hljs-type">Snd</span> (<span class="hljs-type">Both</span> _ b) = ([], b)
+timetable <span class="hljs-type">Snd</span> r          = ([], r)
+
+minutes :: <span class="hljs-type">Flow</span> i o -&gt; <span class="hljs-type">Int</span>
+minutes flow = latest (snd (timetable flow (<span class="hljs-type">At</span> 0)))
+
+showRow :: <span class="hljs-type">Row</span> -&gt; <span class="hljs-type">String</span>
+showRow (name, begin, end) =
+  <span class="hljs-string">"  minute "</span> ++ pad (show begin) ++ <span class="hljs-string">" to "</span> ++ pad (show end) ++ <span class="hljs-string">"  "</span> ++ name
+  <span class="hljs-keyword">where</span> pad s = replicate (2 - length s) ' ' ++ s
+
+timed :: <span class="hljs-type">IO</span> a -&gt; <span class="hljs-type">IO</span> a
+timed job = <span class="hljs-keyword">do</span>
+  t0 &lt;- getMonotonicTime
+  result &lt;- job
+  t1 &lt;- getMonotonicTime
+  <span class="hljs-keyword">let</span> mins = round ((t1 - t0) * 1000000 / fromIntegral minute) :: <span class="hljs-type">Int</span>
+  putStrLn (<span class="hljs-string">"  measured: "</span> ++ show mins ++ <span class="hljs-string">" minutes"</span>)
+  pure result
+
+main :: <span class="hljs-type">IO</span> ()
+main = <span class="hljs-keyword">do</span>
+  hSetBuffering stdout <span class="hljs-type">LineBuffering</span>   <span class="hljs-comment">-- keeps printed lines from mixing</span>
+  putStrLn <span class="hljs-string">"the timetable, printed before anything runs:"</span>
+  mapM_ (putStrLn . showRow) (fst (timetable (pipeline 5) (<span class="hljs-type">At</span> 0)))
+  putStrLn (<span class="hljs-string">"predicted: "</span> ++ show (minutes (pipeline 5)) ++ <span class="hljs-string">" minutes"</span>)
+
+  putStrLn <span class="hljs-string">"running it:"</span>
+  receipts &lt;- timed (run (pipeline 5) (<span class="hljs-type">RawAudio</span> <span class="hljs-string">"ep42"</span>))
+  print receipts
+
+  putStrLn (<span class="hljs-string">"predicted if cleaning takes 12 minutes: "</span> ++ show (minutes (pipeline 12)) ++ <span class="hljs-string">" minutes"</span>)
+  putStrLn <span class="hljs-string">"running that:"</span>
+  _ &lt;- timed (run (pipeline 12) (<span class="hljs-type">RawAudio</span> <span class="hljs-string">"ep42"</span>))
+  pure ()</code></pre></div>
+<div class="block out"><div class="bar"><span>output of runghc Layer4.hs</span></div><pre><code>the timetable, printed before anything runs:
+  minute  0 to  5  clean audio
+  minute  0 to  8  transcribe
+  minute  8 to 10  write show notes
+  minute  8 to  9  mark chapters
+  minute 10 to 12  publish episode
+  minute  8 to 10  find highlights
+  minute 10 to 13  cut clips
+  minute 13 to 14  post clips
+  minute  8 to 11  write blog post
+  minute 11 to 12  post blog
+predicted: 14 minutes
+running it:
+  done: clean audio
+  done: transcribe
+  done: mark chapters
+  done: find highlights
+  done: write show notes
+  done: write blog post
+  done: post blog
+  done: publish episode
+  done: cut clips
+  done: post clips
+  measured: 14 minutes
+(Receipt "episode is live",(Receipt "clips are posted",Receipt "blog is posted"))
+predicted if cleaning takes 12 minutes: 16 minutes
+running that:
+  done: transcribe
+  done: mark chapters
+  done: write show notes
+  done: find highlights
+  done: write blog post
+  done: clean audio
+  done: post blog
+  done: publish episode
+  done: cut clips
+  done: post clips
+  measured: 16 minutes</code></pre></div>
+<div class="verdict">
+  <div><h4 class="yes">What it answers</h4><ul>
+    <li>It answers questions 1 and 2. The run measured 14 minutes.</li>
+    <li>It answers questions 3 and 4 together. <code>timetable</code> printed every step with its starting and finishing minute before anything ran.</li>
+    <li>It answers question 5 again. The wrong plan is refused by the compiler, and the message is shown below.</li>
+    <li>It states what each step really needs. With cleaning at 12 minutes it predicted 16 and the run measured 16.</li>
+  </ul></div>
+  <div><h4 class="part">What it costs</h4><ul>
+    <li>The wiring is harder to read than the variable names of layer 1. <code>Fst</code> and <code>Snd</code> do by hand what a name did for free.</li>
+    <li>The plan has to be fixed before the job starts. A step cannot look at its result and invent new steps. The chat covers this under "case 3".</li>
+    <li>The file needs one language extension, <code>GADTs</code>, so that each piece of the plan can carry its own types.</li>
+  </ul></div>
+</div>
+
+<h3 id="the-wrong-plan-no-longer-compiles"><a class="anchor" href="#the-wrong-plan-no-longer-compiles">The wrong plan no longer compiles</a></h3>
+<p>This is the layer 3 mistake written as a <code>Flow</code>. It feeds the blog post into the step that cuts clips.</p>
+<div class="block"><pre><code>wrongClips :: <span class="hljs-type">Flow</span> (<span class="hljs-type">CleanAudio</span>, <span class="hljs-type">Transcript</span>) <span class="hljs-type">Clips</span>
+wrongClips = (<span class="hljs-type">Fst</span> :** (<span class="hljs-type">Snd</span> :&gt;&gt; writeBlog)) :&gt;&gt; cutClips</code></pre></div>
+<div class="block out"><div class="bar"><span>what GHC says about wrongClips</span></div><pre><code>
+Layer4Wrong.hs:27:48: error:
+    • Couldn't match type ‘Highlights’ with ‘BlogPost’
+      Expected: Flow (CleanAudio, BlogPost) Clips
+        Actual: Flow (CleanAudio, Highlights) Clips
+    • In the second argument of ‘(:&gt;&gt;)’, namely ‘cutClips’
+      In the expression: (Fst :** (Snd :&gt;&gt; writeBlog)) :&gt;&gt; cutClips
+      In an equation for ‘wrongClips’:
+          wrongClips = (Fst :** (Snd :&gt;&gt; writeBlog)) :&gt;&gt; cutClips
+   |
+27 | wrongClips = (Fst :** (Snd :&gt;&gt; writeBlog)) :&gt;&gt; cutClips
+   |                                                ^^^^^^^^</code></pre></div>
+
+<h3 id="typed-wires-alone-do-not-fix-the-waiting"><a class="anchor" href="#typed-wires-alone-do-not-fix-the-waiting">Typed wires alone do not fix the waiting</a></h3>
+<p>I first wrote the interpreter the short way, and it had the same fault as the tree. This is that version. Each piece hands a finished value to the next piece, so <code>:**</code> must wait for both of its sides before anything after it can begin.</p>
+<div class="block"><div class="bar"><span>the short interpreter, taken from a file that was also run</span><button>Copy</button></div><pre><code><span class="hljs-comment">-- The first interpreter most people write. Each piece hands a finished</span>
+<span class="hljs-comment">-- value to the next piece, so ":**" has to wait for both of its sides.</span>
+runSimple :: <span class="hljs-type">Flow</span> i o -&gt; i -&gt; <span class="hljs-type">IO</span> o
+runSimple (<span class="hljs-type">Step</span> _ _ f) = f
+runSimple (f :&gt;&gt; g)    = \input -&gt; runSimple f input &gt;&gt;= runSimple g
+runSimple (f :** g)    = \input -&gt; <span class="hljs-keyword">do</span>
+  waitLeft &lt;- spawn (runSimple f input)
+  right    &lt;- runSimple g input
+  left     &lt;- waitLeft
+  pure (left, right)
+runSimple <span class="hljs-type">Fst</span>          = pure . fst
+runSimple <span class="hljs-type">Snd</span>          = pure . snd
+
+<span class="hljs-comment">-- Its matching time estimate is the same sum and maximum as in layer 3.</span>
+minutesSimple :: <span class="hljs-type">Flow</span> i o -&gt; <span class="hljs-type">Int</span>
+minutesSimple (<span class="hljs-type">Step</span> _ mins _) = mins
+minutesSimple (f :&gt;&gt; g)       = minutesSimple f + minutesSimple g
+minutesSimple (f :** g)       = max (minutesSimple f) (minutesSimple g)
+minutesSimple <span class="hljs-type">Fst</span>             = 0
+minutesSimple <span class="hljs-type">Snd</span>             = 0</code></pre></div>
+<div class="block out"><div class="bar"><span>output of the short interpreter</span></div><pre><code>simple estimate, cleaning takes 5: 14
+  measured: 14 minutes
+simple estimate, cleaning takes 12: 18
+  measured: 18 minutes</code></pre></div>
+<p>It gives 18 minutes when cleaning takes 12, which is the tree's wrong answer. The reason is that <code>:>></code> and <code>:**</code> are still "one after another" and "at the same time". Adding types to them does not change when things run.</p>
+<p>The fix did not touch the plan. I changed only the interpreter. In <code>start</code>, a wire holds a value that may not be ready yet, and a pair of wires stays as two separate wires. When <code>Snd</code> picks the transcript out of the pair, whatever follows waits for the transcript alone and never looks at the clean audio. The same plan then takes 16 minutes.</p>
+<div class="note"><p>This is the main reason to hold the plan as a value. The plan is written once. Doing the work, predicting the time and printing the timetable are three separate functions over it, and one of them could be replaced by a better one without the plan changing by a single character.</p></div>
+<p class="small">I do not know of an earlier library that runs a plan this way, with wires that hold values that are not ready yet. I did not search for one, so I can only say that I have no precedent to point to. The <code>start</code> function also has no handling for a step that fails.</p>
+
+<h2 id="where-the-arrow-is"><a class="anchor" href="#where-the-arrow-is">Where the arrow is</a></h2>
+<p>Layer 4 is the arrow. The chat describes an arrow as "a box with an input wire and an output wire, plus a few rules for connecting boxes together". <code>Flow i o</code> is the box, and the connectors in the table above are the rules.</p>
+<p>Haskell's standard library has a class called <code>Arrow</code> with the same connectors under other names (<a href="https://hackage.haskell.org/package/base/docs/Control-Arrow.html">Control.Arrow documentation</a>).</p>
+<div class="table-wrap">
+<table>
+  <tr><th>On this page</th><th>In <code>Control.Arrow</code></th><th>In words</th></tr>
+  <tr><td><code>f :>> g</code></td><td><code>f >>> g</code></td><td>One after the other, with the output of the first wired into the second.</td></tr>
+  <tr><td><code>f :** g</code></td><td><code>f &amp;&amp;&amp; g</code></td><td>Both get the same input and both outputs are kept.</td></tr>
+  <tr><td><code>Fst</code>, <code>Snd</code></td><td><code>arr fst</code>, <code>arr snd</code></td><td>An ordinary function used as a box.</td></tr>
+</table>
+</div>
+<p>The standard class has one general way, <code>arr</code>, to turn any plain function into a box. I kept only the two functions this job needs and gave them names, because a named piece is something the interpreter can recognise. That is what lets <code>start</code> see that <code>Snd</code> needs only one of the two wires. A box made with <code>arr</code> would hide that.</p>
+<p>The four layers can be read as one path. Layer 1 has checked wires but no plan you can look at. Layer 3 has a plan you can look at but no wires. An arrow is what you get when you ask for both at once, which is a plan you can look at whose wires are checked.</p>
+<p>The closest precedent named in the chat is Tweag's <code>funflow</code> library, which the chat describes as "almost exactly the <code>Flow</code> GADT we wrote, built for real use" (<a href="https://hackage.haskell.org/package/funflow">funflow on Hackage</a>). I did not read its source for this page.</p>
+
+<h2 id="timeline"><a class="anchor" href="#timeline">Timeline</a></h2>
+<p>The two charts show when each step runs. The first follows the tree of layer 3, which is also what the short interpreter in layer 4 does. The second follows the real needs of each step, which is what layer 2 and the final layer 4 do. Move the slider to change how long cleaning takes.</p>
+<figure>
+  <div class="ctl">
+    <label for="clean">Cleaning the audio takes <b id="cleanVal">5</b> minutes</label>
+    <input id="clean" type="range" min="1" max="16" value="5">
+  </div>
+  <div class="scroll"><svg id="gantt" viewBox="0 0 860 560" role="img" aria-label="Timeline of both schedules"></svg></div>
+  <figcaption id="ganttCap"></figcaption>
+</figure>
+<p class="small">The charts are drawn by a small script in this page that repeats the same sums. I ran the Haskell code only for 5 and 12 minutes of cleaning, and the charts agree with those runs at both values (14 and 14, then 18 and 16).</p>
+
+<h2 id="scorecard"><a class="anchor" href="#scorecard">Scorecard</a></h2>
+<div class="table-wrap">
+<table>
+  <tr><th>Question</th><th>1. Plain functions</th><th>2. Functions that take time</th><th>3. Tree</th><th>4. Typed wires</th></tr>
+  <tr><td>1. It publishes the episode.</td><td class="yes">yes</td><td class="yes">yes</td><td class="yes">yes</td><td class="yes">yes</td></tr>
+  <tr><td>2. It runs steps at the same time.</td><td class="no">no</td><td class="yes">yes, 14 min</td><td class="part">yes, but it can wait when it need not</td><td class="yes">yes, 14 min</td></tr>
+  <tr><td>3. It predicts the time first.</td><td class="no">no</td><td class="no">no</td><td class="yes">yes</td><td class="yes">yes</td></tr>
+  <tr><td>4. It prints the plan first.</td><td class="no">no</td><td class="no">no</td><td class="yes">yes</td><td class="yes">yes</td></tr>
+  <tr><td>5. It refuses a plan that makes no sense.</td><td class="yes">yes</td><td class="yes">yes</td><td class="no">no</td><td class="yes">yes</td></tr>
+  <tr><td>It passes results from step to step.</td><td class="yes">by variable names</td><td class="yes">by variable names</td><td class="no">by a shared shelf of strings</td><td class="yes">by typed wires</td></tr>
+  <tr><td>Time when cleaning takes 12 minutes.</td><td>none</td><td class="yes">16</td><td class="no">18</td><td class="yes">16</td></tr>
+</table>
+</div>
+<p class="small">The layer 2 number in the last row comes from one extra run of <code>Layer2.hs</code> with the cleaning time changed from 5 to 12. That run is not shown above, and it measured 16 minutes.</p>
+
+<h2 id="what-is-not-built-here"><a class="anchor" href="#what-is-not-built-here">What is not built here</a></h2>
+<p>The chat ends with three further cases for this job. None of them is built or run on this page. The constructor types below are copied from the chat.</p>
+<div class="table-wrap">
+<table>
+  <tr><th>Case</th><th>Example in this job</th><th>Piece the chat suggests</th></tr>
+  <tr><td>The result decides how many times a known step runs.</td><td>One clip is cut for each highlight that was found.</td><td><code>Each :: Flow a b -> Flow [a] [b]</code></td></tr>
+  <tr><td>The result picks one of several known steps.</td><td>An interview episode gets a guest page and a solo episode does not.</td><td><code>Branch :: Flow a c -> Flow b c -> Flow (Either a b) c</code></td></tr>
+  <tr><td>The result decides what the steps are.</td><td>An editor reads the transcript and decides what extra pieces to make.</td><td><code>Dynamic :: String -> (i -> Flow () o) -> Flow i o</code></td></tr>
+</table>
+</div>
+
+<h2 id="sources-and-limits"><a class="anchor" href="#sources-and-limits">Sources and limits</a></h2>
+<ul>
+  <li>The job, the step times, the five questions and the four layers come from <a href="https://claude.ai/share/b61b4f3e-e81f-4535-8bb6-254720fa6a1f">the shared chat</a>, in its final message. The tree type of layer 3 and the first three constructors of <code>Flow</code> come from its first reply.</li>
+  <li>Every number marked as measured or predicted comes from running the files shown here with <code>runghc</code> on GHC 9.14.1. The output blocks are copied from those runs without edits, except that the file name in the layer 1 error was changed to <code>Layer1.hs</code>.</li>
+  <li>The names <code>>>></code>, <code>&amp;&amp;&amp;</code> and <code>arr</code> are from the <a href="https://hackage.haskell.org/package/base/docs/Control-Arrow.html">Control.Arrow documentation</a>. I wrote the mapping from memory and did not open that page while writing.</li>
+  <li>The claim that no tree can state this job exactly rests on my own reasoning in layer 3 and on a paper I named from memory. I tried several trees and did not prove it.</li>
+  <li><code>Fst</code>, <code>Snd</code>, the <code>Wire</code> type and the <code>timetable</code> function are not in the chat. They are my additions, made so that layer 4 can reach 16 minutes.</li>
+  <li>To run a layer, copy its block into a file with the name shown in the block's header and run <code>runghc</code> on that file.</li>
+</ul>
+
+</main>
+</div>
+<script>
+// The copy buttons on the code blocks.
+(function () {
+  document.querySelectorAll(".block button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var text = b.closest(".block").querySelector("pre").textContent;
+      navigator.clipboard.writeText(text).then(function () {
+        b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1200);
+      });
+    });
+  });
+})();
+
+var NS = "http://www.w3.org/2000/svg";
+function el(parent, name, attrs, text) {
+  var e = document.createElementNS(NS, name);
+  for (var k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  parent.appendChild(e);
+  return e;
+}
+function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+// The picture of which step feeds which.
+(function () {
+  var svg = document.getElementById("graph");
+  var W = 132, H = 34;
+  var nodes = {
+    raw: [10, 150, "raw audio"],
+    trans: [185, 95, "transcribe"],
+    blog: [365, 20, "blog post"], notes: [365, 70, "show notes"], chap: [365, 120, "chapters"], high: [365, 170, "highlights"],
+    clean: [365, 260, "clean audio"],
+    pblog: [545, 20, "post blog"], pub: [545, 95, "publish episode"], cut: [545, 215, "cut clips"],
+    pclip: [720, 215, "post clips"]
+  };
+  var edges = [
+    ["raw", "clean"], ["raw", "trans"], ["trans", "notes"], ["trans", "chap"], ["trans", "high", 1], ["trans", "blog", 1],
+    ["clean", "pub"], ["notes", "pub"], ["chap", "pub"], ["clean", "cut", 1], ["high", "cut", 1], ["cut", "pclip"], ["blog", "pblog"]
+  ];
+  var defs = el(svg, "defs", {});
+  [["a0", "--muted"], ["a1", "--accent"]].forEach(function (d) {
+    var mk = el(defs, "marker", { id: d[0], viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto" });
+    el(mk, "path", { d: "M0,0 L10,5 L0,10 z", fill: css(d[1]) });
+  });
+  edges.forEach(function (e) {
+    var a = nodes[e[0]], b = nodes[e[1]], hot = e[2];
+    el(svg, "line", { x1: a[0] + W, y1: a[1] + H / 2, x2: b[0] - 2, y2: b[1] + H / 2,
+      stroke: css(hot ? "--accent" : "--muted"), "stroke-width": hot ? 2.2 : 1.2, "marker-end": "url(#" + (hot ? "a1" : "a0") + ")" });
+  });
+  for (var k in nodes) {
+    var n = nodes[k];
+    el(svg, "rect", { x: n[0], y: n[1], width: W, height: H, rx: 7, fill: css("--bg"), stroke: css("--border"), "stroke-width": 1.5 });
+    el(svg, "text", { x: n[0] + W / 2, y: n[1] + H / 2 + 4.5, "text-anchor": "middle", fill: css("--text") }, n[2]);
+  }
+})();
+
+// The timeline of both schedules.
+(function () {
+  var svg = document.getElementById("gantt"), slider = document.getElementById("clean");
+  var names = ["clean audio", "transcribe", "write show notes", "mark chapters", "find highlights",
+               "write blog post", "cut clips", "publish episode", "post clips", "post blog"];
+
+  // What layer 3 does: each group waits for the whole group before it.
+  function tree(c) {
+    var j = Math.max(c, 8), k = j + 2;
+    return [[0, c], [0, 8], [j, j + 2], [j, j + 1], [j, j + 2], [j, j + 3], [k, k + 3], [k, k + 2], [k + 3, k + 4], [j + 3, j + 4]];
+  }
+  // What layers 2 and 4 do: each step waits only for what it needs.
+  function exact(c) {
+    var notes = 10, chap = 9, high = 10, blog = 11;
+    var cut = Math.max(c, high), pub = Math.max(c, notes, chap);
+    return [[0, c], [0, 8], [8, notes], [8, chap], [8, high], [8, blog], [cut, cut + 3], [pub, pub + 2], [cut + 3, cut + 4], [blog, blog + 1]];
+  }
+  function total(rows) { return Math.max.apply(null, rows.map(function (r) { return r[1]; })); }
+
+  function draw() {
+    var c = +slider.value;
+    document.getElementById("cleanVal").textContent = c;
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    var a = tree(c), b = exact(c), ta = total(a), tb = total(b);
+    var span = Math.max(ta, 24), left = 150, right = 840, rowH = 21, unit = (right - left) / span;
+    [["The tree of layer 3", a, ta, 0], ["What each step really needs (layers 2 and 4)", b, tb, 280]].forEach(function (g) {
+      var top = g[3];
+      el(svg, "text", { x: 0, y: top + 16, fill: css("--text"), "font-weight": 600, "font-size": 15 }, g[0] + ": " + g[2] + " minutes");
+      for (var t = 0; t <= span; t += 2) {
+        var x = left + t * unit;
+        el(svg, "line", { x1: x, y1: top + 28, x2: x, y2: top + 28 + rowH * 10 + 4, stroke: css("--border") });
+        el(svg, "text", { x: x, y: top + 28 + rowH * 10 + 18, "text-anchor": "middle", fill: css("--muted"), "font-size": 11 }, t);
+      }
+      g[1].forEach(function (r, i) {
+        var y = top + 32 + i * rowH;
+        el(svg, "text", { x: left - 8, y: y + 13, "text-anchor": "end", fill: css("--muted") }, names[i]);
+        el(svg, "rect", { x: left + r[0] * unit, y: y, width: Math.max((r[1] - r[0]) * unit - 1, 1), height: rowH - 5, rx: 3,
+          fill: css(i === 0 ? "--accent" : "--bar"), opacity: i === 0 ? 1 : 0.8 });
+      });
+      var xe = left + g[2] * unit;
+      el(svg, "line", { x1: xe, y1: top + 24, x2: xe, y2: top + 28 + rowH * 10 + 4, stroke: css("--accent"), "stroke-width": 2, "stroke-dasharray": "4 3" });
+    });
+    document.getElementById("ganttCap").textContent = ta === tb
+      ? "Both schedules finish at minute " + ta + ". The tree is not slower here, although it still makes some steps wait for the clean audio without need when cleaning runs past minute 8."
+      : "The tree finishes at minute " + ta + " and the real needs allow minute " + tb + ". The tree loses " + (ta - tb) + " minutes because steps that only need the transcript are made to wait for the clean audio.";
+  }
+  slider.addEventListener("input", draw);
+  draw();
+})();
+</script>
+</body>
+</html>
